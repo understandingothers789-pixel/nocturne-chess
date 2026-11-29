@@ -461,7 +461,7 @@ class BoardWidget(QWidget):
             if best_rank[self._destination(move)] != rank:
                 continue
             center = self.square_rect(self._destination(move)).center()
-            diameter = max(13.0, unit * 0.245)
+            diameter = max(15.0, unit * 0.27)
             badge = QRectF(center.x() - diameter / 2, center.y() - diameter / 2, diameter, diameter)
             badges.append(badge)
             color = QColor(marker)
@@ -471,7 +471,7 @@ class BoardWidget(QWidget):
             painter.drawEllipse(badge)
             painter.setPen(QColor("#17251d" if color.lightnessF() > .45 else "#ffffff"))
             font = QFont("Segoe UI")
-            font.setPixelSize(max(9, int(diameter * 0.62)))
+            font.setPixelSize(max(9, int(unit * 0.15)))
             painter.setFont(font)
             painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, str(rank))
         return badges
@@ -525,10 +525,10 @@ class BoardWidget(QWidget):
             ], unit)
 
     def _draw_lichess_ranks(self, painter, entries, rect, unit):
-        size = max(13.0, min(24.0, unit * 0.21))
+        size = max(15.0, min(26.0, unit * 0.23))
         font = QFont("Segoe UI")
         font.setWeight(QFont.Weight.DemiBold)
-        font.setPixelSize(max(9, round(size * 0.67)))
+        font.setPixelSize(max(9, min(16, round(unit * 0.14))))
         painter.setFont(font)
         metrics = painter.fontMetrics()
         placements = self._lichess_rank_positions(entries, rect, unit, size, metrics)
@@ -567,7 +567,7 @@ class BoardWidget(QWidget):
             if move.from_sq == destination:
                 continue
             label = self._stockfish_badge_label(move)
-            size = max(unit * 0.24, metrics.horizontalAdvance(label) + 7)
+            size = max(24.0, unit * 0.28, metrics.horizontalAdvance(label) + 9)
             start = self.square_rect(move.from_sq).center()
             target = self.square_rect(destination).center()
             delta = target - start
@@ -680,7 +680,7 @@ class BoardWidget(QWidget):
         markers = {}
         multipv = self.arrow_layout == "nibbler-multipv"
         shaft = max(2.0, unit * 0.046) if multipv else 8
-        radius = max(7.0, unit * 0.125) if multipv else 12
+        radius = max(8.0, unit * 0.14) if multipv else max(15.0, unit * 0.16)
         for move, color, label in self._nibbler_arrows():
             destination = self._nibbler_destination(move)
             start = self.square_rect(move.from_sq).center()
@@ -698,10 +698,11 @@ class BoardWidget(QWidget):
             painter.setPen(QPen(stroke, shaft, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
             painter.drawLine(start, target)
         font = QFont("Arial")
+        font.setPixelSize(max(9, round(unit * 0.156)) if multipv else max(12, min(18, round(unit * 0.24))))
+        painter.setFont(font)
+        metrics = painter.fontMetrics()
         for target, color, label in markers.values():
-            font.setPixelSize(max(9, round(radius * 1.25)) if multipv else 18 if len(label) < 3 else 13)
-            painter.setFont(font)
-            marker_radius = max(radius, (painter.fontMetrics().horizontalAdvance(label) + 6) / 2)
+            marker_radius = max(radius, (metrics.horizontalAdvance(label) + 8) / 2)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(color)
             painter.drawEllipse(target, marker_radius, marker_radius)
@@ -782,15 +783,15 @@ class BoardWidget(QWidget):
 
         # Place the stronger and shared badges first when different moves end on one square.
         bounds = self._geometry()[0].adjusted(3, 3, -3, -3)
-        diameter = max(13.0, unit * 0.24)
+        diameter = max(16.0, unit * 0.27)
         font = QFont("Segoe UI")
         font.setBold(True)
-        font.setPixelSize(max(9, min(15, round(diameter * 0.64))))
+        font.setPixelSize(max(9, min(15, round(unit * 0.154))))
         painter.setFont(font)
         metrics = painter.fontMetrics()
         for center, direction, labels in reversed(badges):
             shared = len(labels) > 1
-            widths = [max(diameter * (0.925 if shared else 1), metrics.horizontalAdvance(label) + 8)
+            widths = [max(diameter * (0.925 if shared else 1), metrics.horizontalAdvance(label) + 10)
                       for _, label in labels]
             width = sum(widths)
             bubble = self._place_arrow_badge(center, direction, width, diameter if shared else width,

@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..engine.stockfish_dev import install_development
+from ..engine.stockfish_dev import install_development, install_official
 from .uci_connection import UciConnection
 from .engine_resources import format_hash_mb
 
@@ -35,16 +35,17 @@ from .engine_resources import format_hash_mb
 class StockfishDownload(QThread):
     status = Signal(str)
 
-    def __init__(self, root, architecture, parent):
+    def __init__(self, root, architecture, installer, parent):
         super().__init__(parent)
         self.root = root
         self.architecture = architecture
+        self.installer = installer
         self.result = None
         self.error = ""
 
     def run(self):
         try:
-            self.result = install_development(self.root, self.architecture, self.status.emit)
+            self.result = self.installer(self.root, self.architecture, self.status.emit)
         except (OSError, ValueError, KeyError, TypeError, BadZipFile) as exc:
             self.error = str(exc)
 
@@ -83,10 +84,16 @@ class EngineManager(QDialog):
             row.addWidget(b)
         layout.addLayout(row)
         if os.name == "nt" and download_directory is not None:
-            button = QPushButton("Download latest Stockfish development build")
-            button.setToolTip("Get the latest development release from the official Stockfish GitHub repository and add it as an engine profile.")
-            button.clicked.connect(self._download_stockfish)
-            layout.addWidget(button)
+            downloads = QHBoxLayout()
+            for title, details, installer in (
+                ("Download latest official build", "Get the latest stable Stockfish release.", install_official),
+                ("Download latest development build", "Get the latest Stockfish development prerelease.", install_development),
+            ):
+                button = QPushButton(title)
+                button.setToolTip(details + " Adds a profile from the official Stockfish GitHub repository.")
+                button.clicked.connect(lambda checked=False, install=installer: self._download_stockfish(install))
+                downloads.addWidget(button)
+            layout.addLayout(downloads)
         self.label = QLineEdit()
         self.path = QLineEdit()
         self.path.setReadOnly(True)
@@ -251,16 +258,16 @@ class EngineManager(QDialog):
         self.selector.setCurrentIndex(self.selector.count() - 1)
         self._detect()
 
-    def _download_stockfish(self):
+    def _download_stockfish(self, installer):
         machine = os.environ.get("PROCESSOR_ARCHITEW6432", platform.machine()).lower()
         architecture = {"amd64": "x86-64", "x86_64": "x86-64",
                         "arm64": "arm64", "aarch64": "arm64"}.get(machine)
         if architecture is None:
-            self.status.setText("No official Windows development download for this CPU architecture.")
+            self.status.setText("No official Windows Stockfish download for this CPU architecture.")
             return
         self._detect_timer.stop()
         self.connection.close()
-        self.download = StockfishDownload(self.download_directory, architecture, self)
+        self.download = StockfishDownload(self.download_directory, architecture, installer, self)
         self.download.status.connect(self.status.setText)
         self.download.finished.connect(self._download_finished)
         self.setEnabled(False)

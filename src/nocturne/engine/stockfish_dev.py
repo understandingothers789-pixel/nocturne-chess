@@ -1,4 +1,4 @@
-"""Install the official Stockfish development release for Windows."""
+"""Install stable and development Stockfish releases for Windows."""
 
 from datetime import date
 import hashlib
@@ -16,6 +16,7 @@ REPOSITORY = "https://github.com/official-stockfish/Stockfish"
 API = "https://api.github.com/repos/official-stockfish/Stockfish"
 RELEASES = f"{API}/releases?per_page=30"
 DEV_TAG = re.compile(r"stockfish-dev-\d{8}-([a-f0-9]{7,40})")
+STABLE_TAG = re.compile(r"sf_(\d+(?:\.\d+)*)")
 MAX_DOWNLOAD = 512 * 1024 * 1024
 
 
@@ -23,8 +24,17 @@ def _open(url):
     return urlopen(Request(url, headers={"User-Agent": "Nocturne Chess"}), timeout=20)
 
 
+def install_official(root, architecture, status):
+    status("Checking the latest official Stockfish release…")
+    with _open(f"{API}/releases/latest") as response:
+        release = json.load(response)
+    tag = STABLE_TAG.fullmatch(release["tag_name"])
+    if tag is None or release["prerelease"] or release["draft"]:
+        raise ValueError("No official stable Stockfish release was found.")
+    return _install_release(release, root / tag[0], architecture, status, f"Stockfish {tag[1]}")
+
+
 def install_development(root, architecture, status):
-    filename = f"stockfish-windows-{architecture}-universal.zip"
     status("Checking official Stockfish releases…")
     with _open(RELEASES) as response:
         releases = json.load(response)
@@ -43,12 +53,9 @@ def install_development(root, architecture, status):
     commit_date = date.fromisoformat(commit["commit"]["committer"]["date"].split("T", 1)[0])
     title = f"Stockfish dev {commit_date:%m-%d-%Y} ({sha[:8]})"
 
-    executable = Path(filename).with_suffix(".exe").name
-    destination = root / sha / architecture
-    installed = destination / executable
-    if installed.is_file():
-        return title, installed
-    if root.is_dir():
+    executable = _executable(architecture)
+    installed = root / sha / architecture / executable
+    if not installed.is_file() and root.is_dir():
         # The first downloader stored builds by tag. Keep those paths working.
         for directory in sorted(root.iterdir()):
             legacy = DEV_TAG.fullmatch(directory.name)
@@ -56,7 +63,21 @@ def install_development(root, architecture, status):
                 previous = directory / architecture / executable
                 if previous.is_file():
                     return title, previous
+    return _install_release(release, root / sha, architecture, status, title)
 
+
+def _executable(architecture):
+    return f"stockfish-windows-{architecture}-universal.exe"
+
+
+def _install_release(release, root, architecture, status, title):
+    executable = _executable(architecture)
+    filename = Path(executable).with_suffix(".zip").name
+    destination = root / architecture
+    installed = destination / executable
+    if installed.is_file():
+        return title, installed
+    tag = release["tag_name"]
     asset = next((asset for asset in release["assets"] if asset["name"] == filename), None)
     if asset is None:
         raise ValueError(f"{tag} has no Windows {architecture} download.")

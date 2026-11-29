@@ -3,10 +3,16 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import tempfile
 import unittest
 from dataclasses import asdict
+from hashlib import sha256
+from io import BytesIO
+import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
+from zipfile import ZipFile
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
+from nocturne.engine import stockfish_dev
 from nocturne.engine.uci_types import parse_option
 from nocturne.gui.engine_manager import EngineManager
 from nocturne.gui.uci_connection import UciConnection
@@ -16,6 +22,42 @@ class EngineManagerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+
+    def test_download_buttons_select_distinct_release_channels(self):
+        with patch("nocturne.gui.engine_manager.os", SimpleNamespace(name="nt")), \
+                patch.object(EngineManager, "_download_stockfish") as download:
+            dialog = EngineManager([], download_directory=Path.cwd())
+            self.addCleanup(dialog.deleteLater)
+            buttons = {button.text(): button for button in dialog.findChildren(QPushButton)}
+            buttons["Download latest official build"].click()
+            buttons["Download latest development build"].click()
+        self.assertEqual([call.args[0] for call in download.call_args_list],
+                         [stockfish_dev.install_official, stockfish_dev.install_development])
+
+    def test_official_release_verifies_and_reuses_the_stable_asset(self):
+        archive = BytesIO()
+        filename = "stockfish-windows-x86-64-universal"
+        with ZipFile(archive, "w") as output:
+            output.writestr(f"stockfish/{filename}.exe", b"engine")
+        payload = archive.getvalue()
+        url = f"{stockfish_dev.REPOSITORY}/releases/download/sf_19/{filename}.zip"
+        release = dict(tag_name="sf_19", draft=False, prerelease=False, assets=[
+            dict(name=f"{filename}.zip", browser_download_url=url, size=len(payload),
+                 digest=f"sha256:{sha256(payload).hexdigest()}")
+        ])
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            stockfish_dev, "_open", side_effect=[
+                BytesIO(json.dumps(release).encode()), BytesIO(payload), BytesIO(json.dumps(release).encode())
+            ]
+        ) as request:
+            root = Path(folder)
+            title, engine = stockfish_dev.install_official(root, "x86-64", lambda _: None)
+            self.assertEqual(title, "Stockfish 19")
+            self.assertEqual(engine.parent.parent.name, "sf_19")
+            self.assertEqual(engine.read_bytes(), b"engine")
+            self.assertEqual(stockfish_dev.install_official(root, "x86-64", lambda _: None), (title, engine))
+            self.assertEqual([call.args[0] for call in request.call_args_list],
+                             [f"{stockfish_dev.API}/releases/latest", url, f"{stockfish_dev.API}/releases/latest"])
 
     def test_select_detects_missing_options_and_preserves_profile_values(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(UciConnection, 'launch') as launch:
