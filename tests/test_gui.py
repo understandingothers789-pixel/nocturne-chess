@@ -824,6 +824,57 @@ class GuiTests(unittest.TestCase):
         self.app.processEvents()
         return base, job
 
+    def test_candidate_menu_actions_use_the_displayed_line(self):
+        base, job = self._three_pvs()
+        window = self.window
+        panel = window.candidates
+        menu = panel._line_menu(3)
+        self.assertTrue(menu.toolTipsVisible())
+        self.assertEqual([action.data() for action in menu.actions()], ["insert", "pin", "pgn", "san", "uci", "focus"])
+        self.assertTrue(all(action.toolTip() != action.text() for action in menu.actions()))
+
+        def choose_pin():
+            self._show_external_info(base | {"multipv": 3, "pv": ["d2d4", "e5d4"]}, job)
+            pin = next(action for action in menu.actions() if action.data() == "pin")
+            QTest.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(pin).center())
+
+        with patch.object(panel, "_line_menu", return_value=menu):
+            QTimer.singleShot(0, menu, choose_pin)
+            QTimer.singleShot(1000, menu, menu.close)
+            panel._menu(3, QPoint())
+        self.assertIn("★", panel.rows[3][2].toPlainText())
+        self.assertEqual(panel.display_line(3)["pv"][0], "b1c3")
+        self.assertEqual(panel.lines[3]["pv"][0], "d2d4")
+        self.assertEqual(window.board_view.recommendations[2][0].uci(), "d2d4")
+
+        panel._action(3, "san")
+        self.assertEqual(QApplication.clipboard().text(), "Nc3 Nf6 Nf3")
+        panel._action(3, "uci")
+        self.assertEqual(QApplication.clipboard().text(), "b1c3 g8f6 g1f3")
+        window.game.headers.update(FEN=Game().board.fen(), SetUp="1")
+        panel._action(3, "pgn")
+        pasted = Game.from_pgn(QApplication.clipboard().text())
+        self.assertEqual(pasted.position_at_node(0).native.fen(), window.game.board.native.fen())
+        self.assertEqual(pasted.sans, ["Nc3", "Nf6", "Nf3"])
+
+        from nocturne.snapshots import position_key
+
+        checkpoint = window.checkpoint_history
+        checkpoint.position((window.game.id, position_key(window.game)), window.game.board.fen(), 1)
+        checkpoint.panel.update_line(panel.display_line(3), 1)
+        saved_menu = checkpoint.panel._line_menu(3)
+        self.assertFalse(next(action for action in saved_menu.actions() if action.data() == "pin").isEnabled())
+        saved_menu.deleteLater()
+        QApplication.clipboard().clear()
+        checkpoint.panel._action(3, "uci")
+        self.assertEqual(QApplication.clipboard().text(), "b1c3 g8f6 g1f3")
+
+        panel._action(3, "pin")
+        self.assertNotIn("★", panel.rows[3][2].toPlainText())
+        self.assertEqual(panel.display_line(3)["pv"][0], "d2d4")
+        panel._action(3, "insert")
+        self.assertEqual(window.game.sans, ["e4", "e5", "d4", "exd4"])
+
     def test_graph_guides_track_one_pawn_on_compressed_symmetric_scale(self):
         graph = self.window.graph
         samples = {0: 0, 1: 50, 2: 100, 3: 200, 4: 400, 5: 800, 6: -800}

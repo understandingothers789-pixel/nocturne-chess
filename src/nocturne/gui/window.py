@@ -546,6 +546,7 @@ class MainWindow(QMainWindow):
         self.checkpoint_history.panel.pointer_moved.connect(self._move_cursor_preview)
         self.checkpoint_history.preview_end.connect(lambda: self._end_preview("maia-all"))
         self.checkpoint_history.insert.connect(self._insert_checkpoint)
+        self.checkpoint_history.panel.action.connect(self._checkpoint_candidate_action)
         self.checkpoint_history.min_ply = self.config.get("tactic_min_ply", 4)
         self.checkpoint_history.max_ply = self.config.get("tactic_max_ply", 12)
         self.checkpoint_history.setVisible(self.analysis_history_toggle.isChecked())
@@ -2835,26 +2836,46 @@ class MainWindow(QMainWindow):
     def _candidate_action(self, rank, action):
         if self._candidate_identity != self._position_identity() or not self.candidates.display_line(rank):
             return
-        line = self.candidates.display_line(rank)
         if action == "insert":
             self._insert_candidate(rank)
-        elif action == "focus":
+        else:
+            self._engine_line_action(self.candidates.display_line(rank), action)
+
+    def _checkpoint_candidate_action(self, rank, action):
+        if self.checkpoint_history.key != (self.game.id, position_key(self.game)):
+            return
+        line = self.checkpoint_history.panel.display_line(rank)
+        if not line:
+            return
+        if action == "insert":
+            self._insert_checkpoint(line["pv"])
+        else:
+            self._engine_line_action(line, action)
+
+    def _engine_line_action(self, line, action):
+        if action == "focus":
             self._stop_engine()
+            self._analysis_enabled = True
+            self.paused = False
+            self.pause_button.setText("Pause")
             self.config["searchmoves"] = [line["pv"][0]]
             self.statusBar().showMessage("Targeted analysis: " + line["san"][0])
             self._schedule_engine()
         elif action in ("san", "uci"):
             QApplication.clipboard().setText(" ".join(line[action if action == "san" else "pv"]))
+            self.statusBar().showMessage(f"{action.upper()} copied", 2000)
         elif action == "pgn":
             variation = Game(self.game.board.fen())
-            variation.headers = self.game.headers.copy()
-            variation.headers["Result"] = "*"
+            variation.headers.update({key: value for key, value in self.game.headers.items()
+                                      if key not in ("FEN", "SetUp", "Result")})
             try:
-                for move in line["pv"][:128]:
+                for move in line["pv"]:
                     variation.play(variation.board.parse_uci(move))
-            except ValueError:
+            except ValueError as exc:
+                self.statusBar().showMessage(f"Could not copy line: {exc}", 4000)
                 return
             QApplication.clipboard().setText(variation.pgn())
+            self.statusBar().showMessage("PGN copied", 2000)
 
     def _clear_focus(self):
         self.config["searchmoves"] = []

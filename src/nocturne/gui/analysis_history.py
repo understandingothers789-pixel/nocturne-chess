@@ -221,7 +221,7 @@ class AnalysisHistory(QWidget):
         self.back.clicked.connect(lambda: self.set_focus(False))
         self.back.hide()
         layout.addWidget(self.back)
-        self.panel = CandidatePanel(MoveText(auto_fit=True))
+        self.panel = CandidatePanel(MoveText(auto_fit=True), checkpoint=True)
         self.panel.show_line_depth = True
         self.panel.preview.connect(self._preview)
         self.panel.preview_end.connect(self.preview_end)
@@ -376,7 +376,6 @@ class AnalysisHistory(QWidget):
         lines = self.shown()
         self.panel.set_multipv(max(1, len(lines), len(self.anchor)))
         self.panel.reserve_slots(max(1, len(lines), len(self.anchor)))
-        self.panel.pinned.clear()
         if self.mode.currentIndex():
             by_move = {x['pv'][0]: x for x in lines.values() if x.get('pv')}
             for rank, move in enumerate(self.anchor, 1):
@@ -392,7 +391,6 @@ class AnalysisHistory(QWidget):
         else:
             for info in lines.values():
                 self.panel.update_line(info, self.turn)
-        self.panel.pinned.update(self.panel.lines)
 
     def _preview(self, rank, ply):
         info = self.panel.lines.get(rank)

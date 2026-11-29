@@ -30,7 +30,7 @@ class CandidatePanel(QWidget):
     layout_changed = Signal()
     manual_navigation = Signal()
 
-    def __init__(self, primary, parent=None):
+    def __init__(self, primary, parent=None, *, checkpoint=False):
         super().__init__(parent)
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
@@ -64,7 +64,9 @@ class CandidatePanel(QWidget):
         self.retained_lines = {}
         self.reserve_five_rows = False
         self.best_history = []
-        self.pinned = set()
+        self.pinned = {}
+        self.checkpoint = checkpoint
+        self._menu_rank = None
         self.turn = 1
         self.slot_count = 0
         self._header_row_height = None
@@ -362,7 +364,7 @@ class CandidatePanel(QWidget):
             QTimer.singleShot(0, self, lambda: self._flush(rank, revision))
 
     def _flush(self, rank, revision):
-        if revision != self._revision or self.hovered == rank or rank not in self.rows:
+        if revision != self._revision or self.hovered == rank or self._menu_rank == rank or rank not in self.rows:
             return
         pending = self.pending.pop(rank, None)
         if pending:
@@ -370,11 +372,16 @@ class CandidatePanel(QWidget):
 
     def update_line(self, info, turn, light=False, detailed=False):
         rank = info.get("multipv", 1)
-        if rank in self.pinned:
-            return
         if type(rank) is not int or not 1 <= rank <= 32:
             return
+        if self._menu_rank == rank:
+            self.pending[rank] = (info.copy(), turn, light, detailed)
+            return
         previous = self.lines.get(rank)
+        if rank in self.pinned:
+            self.lines[rank] = info.copy()
+            self.changed.emit()
+            return
         moves = self.rows[rank][2] if rank in self.rows else None
         if moves and moves.wheel_preview_ply is not None:
             # Keep the displayed PV snapshot while the user scroll-browses a
@@ -409,15 +416,16 @@ class CandidatePanel(QWidget):
 
     def display_line(self, rank):
         """Return the visible snapshot; retained scores never enter live analysis."""
-        return self.lines.get(rank) or self.retained_lines.get(rank)
+        return self.pinned.get(rank) or self.lines.get(rank) or self.retained_lines.get(rank)
 
     def _refresh_history(self):
         live_count = max(self.multipv, max(self.lines, default=0))
         if getattr(self, "_refreshing_history", False):
             return
-        if self.hovered in self.retained_lines:
+        if self.hovered in self.retained_lines or self._menu_rank in self.retained_lines:
             return  # Keep the hovered snapshot until its preview ends.
         active_roots = {line["pv"][0] for line in self.lines.values() if line.get("pv")}
+        active_roots.update(line["pv"][0] for line in self.pinned.values() if line.get("pv"))
         history = [line for line in self.best_history if line["pv"][0] not in active_roots]
         history = history[:max(0, 5 - live_count)]
         desired = dict(enumerate(history, live_count + 1))
@@ -469,7 +477,7 @@ class CandidatePanel(QWidget):
                           "Earlier candidate · not currently searched") if historical else "")
         moves.candidate_historical = historical
         moves.candidate_turn = turn
-        moves.candidate_evaluation = score_label(info, turn)
+        moves.candidate_evaluation = score_label(info, turn) + (" ★" if rank in self.pinned else "")
         moves.candidate_depth = info.get("depth") if historical or self.show_line_depth else None
         old_content = (moves._items, moves._candidate_style)
         moves.set_moves([(text, i + 1) for i, text in enumerate(info["san"])], light=light, figurines=True)
@@ -678,32 +686,55 @@ class CandidatePanel(QWidget):
 
     def _action(self, rank, action):
         if action == "pin":
-            if rank in self.pinned:
-                self.pinned.remove(rank)
+            if self.checkpoint or rank not in self.lines:
+                return
+            old = self.pinned.pop(rank, None)
+            if old is None:
+                self.pinned[rank] = self.lines[rank]
             else:
-                self.pinned.add(rank)
-            self._render_header(rank)
+                self.rows[rank][2].cancel_preview()
+            self._paint_line(rank, self.display_line(rank), self.turn, self.light, self.details.get(rank, False),
+                             previous=old)
+            self._refresh_history()
         else:
             self.action.emit(rank, action)
+
+    def _line_menu(self, rank):
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        pinned = rank in self.pinned
+        for title, action, tip in (
+            ("Insert line", "insert", "Add the displayed moves as a variation and go to the last move."),
+            ("Unpin line" if pinned else "Pin line", "pin",
+             "Resume live updates in this row." if pinned else
+             "Freeze this row at its current score and moves. Stockfish keeps searching."),
+            ("Copy PGN (this line)", "pgn", "Copy a PGN starting at this position with just this continuation."),
+            ("Copy SAN (this line)", "san", "Copy standard chess notation, such as Nf3 or O-O."),
+            ("Copy UCI (this line)", "uci", "Copy engine coordinates, such as g1f3 or e7e8q."),
+            ("Analyze only this move", "focus", "Start a Stockfish search restricted to the first move in this line. "
+             "Use Analysis → Analyze all legal moves again to clear it."),
+        ):
+            if action == "pin" and (self.checkpoint or rank in self.retained_lines):
+                tip = "This saved line is already a snapshot."
+            item = menu.addAction(title)
+            item.setData(action)
+            item.setToolTip(tip)
+            if action == "pin":
+                item.setEnabled(not self.checkpoint and rank in self.lines)
+        return menu
 
     def _menu(self, rank, position):
         if not self.display_line(rank):
             return
-        menu = QMenu(self)
-        for title, action in (
-            ("Insert line", "insert"),
-            ("Unpin line" if rank in self.pinned else "Pin line", "pin"),
-            ("Copy PGN (this line)", "pgn"),
-            ("Copy SAN (this line)", "san"),
-            ("Copy UCI (this line)", "uci"),
-            ("Analyze only this move", "focus"),
-        ):
-            item = menu.addAction(title)
-            item.setData(action)
-            if action == "pin" and rank in self.retained_lines:
-                item.setEnabled(False)
-        chosen = menu.exec(position)
-        action = chosen.data() if chosen else None
-        menu.deleteLater()
-        if action:
-            self._action(rank, action)
+        menu = self._line_menu(rank)
+        revision = self._revision
+        self._menu_rank = rank
+        try:
+            chosen = menu.exec(position)
+            if chosen and revision == self._revision:
+                self._action(rank, chosen.data())
+        finally:
+            self._menu_rank = None
+            menu.deleteLater()
+        self._flush(rank, revision)
+        self._refresh_history()

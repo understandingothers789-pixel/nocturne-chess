@@ -664,6 +664,7 @@ class QtIntegration(unittest.TestCase):
             window._schedule_engine()
             self.wait_until(lambda: len(window.candidates.lines) == 3)
             target = window.candidates.lines[2]["pv"][0]
+            window._analysis_enabled = False
             window._candidate_action(2, "focus")
             self.assertFalse(window.candidates.lines)
             self.wait_until(lambda: bool(window.candidates.lines))
