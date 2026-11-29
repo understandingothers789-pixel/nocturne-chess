@@ -21,6 +21,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Nocturne Chess 0.5.7.214 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.214/NocturneChess-0.5.7.214-Windows-x64-unsigned.zip?download=1).** Scrolled Stockfish previews reuse positions, and Leela opens the displayed continuation even when newer analysis is queued. Right-click a scrolled preview line to open the position shown. Windows tests and packaged startup checks passed.
+
 **[Download Nocturne Chess 0.5.7.213 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.213/NocturneChess-0.5.7.213-Windows-x64-unsigned.zip?download=1).** UCI engine profiles offers separate buttons for the latest official and development Stockfish builds. Arrow badges are slightly larger and keep a steadier text size. Windows tests and packaged startup checks passed.
 
 **[Download Nocturne Chess 0.5.7.212 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.212/NocturneChess-0.5.7.212-Windows-x64-unsigned.zip?download=1).** Fresh rebuild of 211, including full-game Lichess analysis at the selected move. Windows tests and packaged startup checks passed.
@@ -860,6 +862,9 @@ moving pieces or using the engine. Service availability and data coverage vary.
   where supplied. Scores and WDL are oriented to White. No cp-to-probability or
   Leela policy/visit statistics are invented. The evaluation bar uses a display
   scaling curve, not a claimed win probability.
+- After scrolling farther down an engine line, right-click the line to open the
+  previewed position. At the first move or without a deeper wheel preview,
+  right-click opens the usual Stockfish menu. Left-click opens the clicked move.
 - Hover a PV/history move to preview its position. Leaving restores the live board
   without moving the analyzed position. Click a PV move to insert its prefix;
   right-click a line for **Insert line**, **Pin line**, **Copy SAN/UCI**, or
