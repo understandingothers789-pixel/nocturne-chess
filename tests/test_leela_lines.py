@@ -123,6 +123,19 @@ class LeelaLineTests(unittest.TestCase):
                 self.assertIn('19', panel.telemetry.text())
                 moves.move_hovered.emit(2)
                 self.assertEqual(previews, [(['e2e4', 'e7e5'], 2)])
+                opened = []
+                panel.line_selected.connect(opened.append)
+                panel.lines[1] = panel.lines[1] | {'pv': ['d2d4', 'd7d5'], 'san': ['d4', 'd5']}
+                moves.move_hovered.emit(2)
+                moves.move_clicked.emit(2)
+                self.assertEqual(previews[-1], (['e2e4', 'e7e5'], 2))
+                self.assertEqual(opened, [['e2e4', 'e7e5']])
+                panel._render()
+                moves.move_clicked.emit(2)
+                self.assertEqual(opened[-1], ['d2d4', 'd7d5'])
+                panel.game.play(panel.game.board.parse_uci('c2c4'))
+                moves.move_clicked.emit(2)
+                self.assertEqual(len(opened), 2)
                 self.assertIsNone(panel.installer)
             finally:
                 panel.shutdown()

@@ -21,6 +21,7 @@ class HoverPreview(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAccessibleName("Temporary move preview")
+        self._light = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 5, 6, 5)
         layout.setSpacing(0)
@@ -41,10 +42,12 @@ class HoverPreview(QFrame):
         self.hide()
 
     def show_position(self, position, last_move, reference, caption):
-        colors = palette(reference.light)
-        self.setStyleSheet(f"QFrame#hoverPreview {{ background: {colors['panel']}; "
-                          f"border: 1px solid {colors['accent']}; border-radius: 7px; }}")
-        self.caption.setStyleSheet(f"color: {colors['metadata']}; font-size: 11px;")
+        if self._light != reference.light:
+            self._light = reference.light
+            colors = palette(reference.light)
+            self.setStyleSheet(f"QFrame#hoverPreview {{ background: {colors['panel']}; "
+                              f"border: 1px solid {colors['accent']}; border-radius: 7px; }}")
+            self.caption.setStyleSheet(f"color: {colors['metadata']}; font-size: 11px;")
         self.caption.setText(caption)
         self.board.theme, self.board.light = reference.theme, reference.light
         self.board.flipped = reference.flipped

@@ -1306,6 +1306,40 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(popup.isVisible())
         self.assertFalse(panel.pending)
 
+    def test_right_click_only_opens_a_deeper_wheel_preview(self):
+        from PySide6.QtGui import QContextMenuEvent
+
+        self._three_pvs()
+        window = self.window
+        panel = window.candidates
+        view = panel.rows[3][2]
+        self._hover_word(view, "Nc3")
+        cursor = view.document().find("Nc3")
+        cursor.setPosition(cursor.selectionStart() + 1)
+        point = view.cursorRect(cursor).center()
+
+        def right_click():
+            viewport = view.viewport()
+            event = QContextMenuEvent(QContextMenuEvent.Reason.Mouse, point, viewport.mapToGlobal(point))
+            QApplication.sendEvent(viewport, event)
+
+        with patch.object(panel, "_menu") as menu:
+            right_click()
+            menu.assert_called_once()
+            self._wheel(view.viewport(), -120)
+            self._wheel(view.viewport(), 120)
+            self.assertEqual(view.wheel_preview_ply, 1)
+            right_click()
+            self.assertEqual(menu.call_count, 2)
+            self._wheel(view.viewport(), -120)
+            preview_fen = window.board_view.display_board.fen()
+            self.assertEqual(view.wheel_preview_ply, 2)
+            right_click()
+            self.assertEqual(menu.call_count, 2)
+        self.assertEqual(window.game.board.fen(), preview_fen)
+        self.assertEqual(window.game.sans, ["e4", "e5", "Nc3", "Nf6"])
+        self.assertIsNone(window.board_view.preview_board)
+
     def test_cursor_preview_history_orientation_appearance_bounds_and_toggle(self):
         self._analysis_game()
         window = self.window

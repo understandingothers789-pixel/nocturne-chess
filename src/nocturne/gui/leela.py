@@ -305,6 +305,7 @@ class LeelaPanel(QWidget):
         self.variations = QVBoxLayout()
         self.variations.setSpacing(0)
         self.rows = {}
+        self._displayed_pvs = {}
         layout.addLayout(self.variations)
         layout.addStretch(1)
         self.leave_timer = QTimer(self)
@@ -485,6 +486,7 @@ class LeelaPanel(QWidget):
         self._startup_retried = False
         self.lines = {}
         self.preview_end.emit()
+        self._displayed_pvs.clear()
         for moves, badge, frame in self.rows.values():
             frame.hide()
         self.telemetry.setText("Depth — · Nodes —")
@@ -610,7 +612,7 @@ class LeelaPanel(QWidget):
                 row.addWidget(moves, 1)
                 row.addWidget(badge)
                 moves.move_hovered.connect(lambda ply, r=rank: self._hover(r, ply))
-                moves.move_clicked.connect(lambda ply, r=rank: self.line_selected.emit(self.lines[r]['pv'][:ply]))
+                moves.move_clicked.connect(lambda ply, r=rank: self._select_line(r, ply))
                 moves.pointer_moved.connect(self.pointer_moved)
                 moves.preview_ended.connect(self.leave_timer.start)
                 moves.preview_gap_ended.connect(self.leave_timer.start)
@@ -625,6 +627,7 @@ class LeelaPanel(QWidget):
             moves.candidate_turn = self.game.board.turn
             moves.candidate_evaluation = score_label(info, self.game.board.turn)
             moves.candidate_depth = info.get('depth') or None
+            self._displayed_pvs[rank] = info['pv']
             moves.set_moves([(text, i + 1) for i, text in enumerate(info['san'])], light=light, figurines=True)
             wdl = self._wdl(info)
             badge.setText(' / '.join(f'{n/10:.1f}' for n in wdl) if wdl else '— / — / —')
@@ -649,10 +652,18 @@ class LeelaPanel(QWidget):
             self.completed_cache.discard(old_key)
         self.results_changed.emit(self.lines)
 
+    def _displayed_pv(self, rank):
+        if self.active and self.identity and self.game and self.game.board.fen() == self.identity[0]:
+            return self._displayed_pvs.get(rank)
+
+    def _select_line(self, rank, ply):
+        if pv := self._displayed_pv(rank):
+            self.line_selected.emit(pv[:ply])
+
     def _hover(self, rank, ply):
         self.leave_timer.stop()
-        if rank in self.lines:
-            self.preview.emit(self.lines[rank]['pv'], ply)
+        if pv := self._displayed_pv(rank):
+            self.preview.emit(pv, ply)
 
     def stop(self):
         self.follow_stockfish = False

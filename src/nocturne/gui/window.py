@@ -218,6 +218,8 @@ class MainWindow(QMainWindow):
         self._pv_moves = []
         self._pv_identity = None
         self._preview_source = None
+        self._candidate_preview_key = None
+        self._candidate_preview_positions = []
         self._secondary_identity = None
         self._secondary_timer = QTimer(self)
         self._secondary_timer.setSingleShot(True)
@@ -2184,15 +2186,30 @@ class MainWindow(QMainWindow):
         self._save()
 
     def _preview_candidate(self, rank, ply):
-        if self._candidate_identity != self._position_identity() or not self.candidates.display_line(rank):
+        identity = self._position_identity()
+        line = self.candidates.display_line(rank)
+        if self._candidate_identity != identity or not line:
             return
-        board = self.game.board.copy()
+        pv = tuple(line["pv"])
+        key = identity, pv
+        positions = self._candidate_preview_positions
+        if self._candidate_preview_key != key:
+            positions = [self.game.board.copy(history=False)]
+            self._candidate_preview_key = key
+            self._candidate_preview_positions = positions
+        ply = max(0, min(ply, len(pv)))
         try:
-            for text in self.candidates.display_line(rank)["pv"][:ply]:
+            for text in pv[len(positions) - 1:ply]:
+                board = positions[-1].copy(history=False)
                 board.push(board.parse_uci(text))
+                positions.append(board)
         except ValueError:
+            self._end_preview("candidate")
             return
-        self._show_move_preview("candidate", board, caption=f"Candidate preview · ply {ply}")
+        caption = f"Candidate preview · ply {ply}"
+        if self.candidates.rows[rank][2].can_open_wheel_preview():
+            caption += " · Right-click line to open"
+        self._show_move_preview("candidate", positions[ply], caption=caption)
 
     def _set_maia_arrows(self, enabled):
         self.config["maia_arrows"] = bool(enabled)
@@ -4498,6 +4515,8 @@ class MainWindow(QMainWindow):
 
     def _clear_move_preview(self):
         self._preview_source = None
+        self._candidate_preview_key = None
+        self._candidate_preview_positions.clear()
         self.board_view.clear_preview()
         self.hover_preview.hide()
 

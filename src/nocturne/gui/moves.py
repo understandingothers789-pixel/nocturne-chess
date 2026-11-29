@@ -4,7 +4,7 @@ from html import escape
 import math
 
 from PySide6.QtCore import QEvent, QPoint, Signal, Qt, QUrl
-from PySide6.QtGui import QTextDocument, QTextCursor, QTextOption
+from PySide6.QtGui import QContextMenuEvent, QTextDocument, QTextCursor, QTextOption
 from PySide6.QtWidgets import QTextBrowser, QToolTip
 from .theme import palette
 from .notation import html as notation_html
@@ -100,7 +100,16 @@ class MoveText(QTextBrowser):
         self.cancel_preview()
         super().hideEvent(event)
 
+    def can_open_wheel_preview(self):
+        return (self.candidate_rank is not None and self.wheel_preview_ply is not None
+                and self.wheel_preview_ply > max(1, self._last_pointer_hovered or 0))
+
     def viewportEvent(self, event):
+        if (event.type() == QEvent.Type.ContextMenu and event.reason() == QContextMenuEvent.Reason.Mouse
+                and self.can_open_wheel_preview()):
+            self._click(QUrl(f"move:{self.wheel_preview_ply}"))
+            event.accept()
+            return True
         if event.type() == QEvent.Type.ToolTip and self.candidate_depth is not None:
             cursor = self.document().find(f"d{self.candidate_depth}")
             if not cursor.isNull():
@@ -150,12 +159,16 @@ class MoveText(QTextBrowser):
         self.preview_ended.emit()
         self._hovered = None
         self._last_pointer_hovered = None
+        self.wheel_preview_ply = None
         self._items, self._current, self._light = signature[:3]
         self._figurines = figurines
         self._candidate_style = candidate_style
         self._book_departure = book_departure
         self._book_departures = departures
-        self.viewport().setToolTip("")
+        self.viewport().setToolTip(
+            "Click a move to play to it. Scroll farther down the line, then right-click to open the previewed position."
+            if self.candidate_rank is not None else ""
+        )
         if self.candidate_rank is not None:
             self.setWordWrapMode(QTextOption.WrapMode.WordWrap)
         colors = palette(light)
