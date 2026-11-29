@@ -1,0 +1,42 @@
+name: Publish 213 download
+on:
+  push:
+    branches: [publish/213-download]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for the first verified Windows build
+        id: verified
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          while true; do
+            for run in 46292778060; do
+              conclusion=$(gh run view "$run" --json conclusion --jq .conclusion) || continue
+              if [[ "$conclusion" == success ]]; then
+                echo "run_id=$run" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done
+            sleep 20
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: NocturneChess-0.5.7.213-Windows-x64-unsigned
+          run-id: ${{ steps.verified.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: download
+      - name: Package and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd download
+          zip -qr ../NocturneChess-0.5.7.213-Windows-x64-unsigned.zip .
+          gh release create v0.5.7.213 ../NocturneChess-0.5.7.213-Windows-x64-unsigned.zip --target e61ffcba8976a76e73a6b8ff697edd029557f580 --title "Nocturne Chess 0.5.7.213" --notes "Adds separate Stockfish stable and development downloads and improves arrow badge readability."
