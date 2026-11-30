@@ -21,6 +21,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Nocturne Chess 0.5.7.223 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.223/NocturneChess-0.5.7.223-Windows-x64-unsigned.zip?download=1).** Clocks show minutes and seconds, with hours when needed. Nibbler circles match Lichess evaluation sizing, and earlier centipawn and expected-score formats are available in the arrow layout menu. Focused Windows tests and packaged startup checks passed.
+
 **[Download Nocturne Chess 0.5.7.222 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.222/NocturneChess-0.5.7.222-Windows-x64-unsigned.zip?download=1).** Clocks default to a compact format and show each player's last-move time when available. The detailed format is under Display → Appearance, and the optional move time graph is under Display. Focused Windows clock tests and packaged startup checks passed.
 
 **[Download Nocturne Chess 0.5.7.221 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.221/NocturneChess-0.5.7.221-Windows-x64-unsigned.zip?download=1).** Stockfish arrow circles show signed decimal pawn evaluations. Windows tests and packaged startup checks passed.
