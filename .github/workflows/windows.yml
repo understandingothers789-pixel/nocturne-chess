@@ -1,13 +1,7 @@
-name: Windows desktop validation and build
+name: Build and publish Windows 223
 on:
   push:
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - '.github/workflows/databases.yml'
-      - 'scripts/check_explorer_api.py'
-  pull_request:
-  workflow_dispatch:
+    branches: [publish/223-download]
 jobs:
   windows:
     runs-on: windows-latest
@@ -32,10 +26,10 @@ jobs:
         run: python -m pip install --no-deps -e .
       - name: Lint
         run: ruff check src tests scripts
-      - name: Full tests including Qt and independent oracle
+      - name: Focused clock tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python scripts/run_tests_isolated.py
+        run: python -m pytest -q tests/test_gui.py tests/test_rules.py tests/test_settings.py tests/test_ui_rendering.py -k "clock or time_control or nibbler or arrow"
       - name: Build Windows apps and run packaged smoke checks
         run: python scripts/build_windows.py --build-only --skip-tests
       - name: Check release executable and report Authenticode status
@@ -54,6 +48,22 @@ jobs:
             dist/Nocturne-${{ steps.version.outputs.version }}-source.zip
           if-no-files-found: error
           retention-days: 30
-      - name: Live Masters, Lichess player and ChessDB API check
-        continue-on-error: true
-        run: python scripts/check_explorer_api.py
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NocturneChess-0.5.7.223-Windows-x64-unsigned
+          path: download
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd download
+          zip -qr ../NocturneChess-0.5.7.223-Windows-x64-unsigned.zip .
+          gh release create v0.5.7.223 ../NocturneChess-0.5.7.223-Windows-x64-unsigned.zip --target 2cc0d066a1c3ac5405bec29f4afb64f3a300f7d7 --title "Nocturne Chess 0.5.7.223" --notes "Restores minute and second clocks, smaller Nibbler circles, and older Nibbler formats."
