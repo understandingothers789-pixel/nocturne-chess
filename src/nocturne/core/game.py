@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 import math
+import re
 import time
 from typing import Any
 from uuid import uuid4
@@ -171,6 +172,36 @@ class Game:
                 values[turn] = clock
             turn = -turn
         return values
+
+    def move_time(self, ply):
+        """Seconds spent on this move in the selected line, or None if unknown."""
+        if not 1 <= ply < len(self._line_nodes):
+            return None
+        node = self.nodes[self._line_nodes[ply]]
+        elapsed = pgn_clock(node.comment, elapsed=True)
+        if elapsed is not None:
+            return elapsed[0]
+        if self.time_control.seconds:
+            color = self.board.turn * (-1 if (ply - self.cursor) % 2 == 0 else 1)
+            before = self._clock_history[ply - 1][color]
+            after = self._clock_history[ply][color]
+            spent = before + self.time_control.increment - after
+            return spent if spent > 0 else None
+        current = pgn_clock(node.comment)
+        control = re.fullmatch(r"(\d{1,9})(?:\+(\d{1,9}))?", self.headers.get("TimeControl", ""))
+        if current is None or control is None or int(control[1]) == 0:
+            return None
+        if ply > 2:
+            previous = pgn_clock(self.nodes[self._line_nodes[ply - 2]].comment)
+            if previous is None:
+                return None
+            before = previous[0]
+        elif self.initial_fen == START_FEN:
+            before = int(control[1])
+        else:
+            return None
+        spent = before + int(control[2] or 0) - current[0]
+        return spent if spent >= 0 else None
 
     def select_node(self, index):
         path = self.node_path(index)

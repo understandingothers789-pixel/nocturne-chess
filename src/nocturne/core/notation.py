@@ -89,9 +89,10 @@ def _normalized_san(text: str) -> str:
     return re.sub(r"[+#?!]+$", "", text.strip().replace("0", "O"))
 
 
-def pgn_clock(comment: str) -> tuple[float, str] | None:
-    """Return the first standard [%clk] value and a readable clock string."""
-    match = re.search(r"\[%clk\s+((?:\d+:)?\d{1,2}:\d{1,2}(?:\.\d+)?)\s*\]", comment)
+def pgn_clock(comment: str, *, elapsed=False) -> tuple[float, str] | None:
+    """Read a PGN clock or elapsed move time, with its original display text."""
+    tag = "emt" if elapsed else "clk"
+    match = re.search(rf"\[%{tag}\s+((?:\d+:)?\d{{1,2}}:\d{{1,2}}(?:\.\d+)?)\s*\]", comment)
     if not match:
         return None
     value = match.group(1)

@@ -575,8 +575,16 @@ class GuiTests(unittest.TestCase):
         window.game.metadata["mode"] = "analysis"
         window.game._remaining = {1: 280, -1: 290}
         window._refresh()
+        self.assertEqual(window.analysis_clock_values[1].text(), "4m")
+        self.assertEqual(window.analysis_clock_values[-1].text(), "4m")
+        window.game._remaining = {1: 3668, -1: 59}
+        window._update_players()
+        self.assertEqual(window.analysis_clock_values[1].text(), "1h 01m")
+        self.assertEqual(window.analysis_clock_values[-1].text(), "59 s")
+        window.game._remaining = {1: 280, -1: 290}
+        window.display_actions["detailed_clocks"].trigger()
         self.assertEqual(window.analysis_clock_values[1].text(), "04:40")
-        self.assertEqual(window.analysis_clock_values[-1].text(), "04:50")
+        window.display_actions["detailed_clocks"].trigger()
         fen, generation = window.game.board.fen(), window.engine.generation
         action = window.display_actions["show_clocks"]
         action.trigger()
@@ -704,11 +712,29 @@ class GuiTests(unittest.TestCase):
 
     def test_imported_pgn_clocks_follow_selected_position_and_display_toggle(self):
         text = (
+            '[TimeControl "300+2"]\n\n'
             '1. e4 {[%clk 0:04:59.3][%timestamp 7]} '
             'e5 {[%clk 0:04:58.9]} (1... c5 {[%clk 0:04:59.1]}) '
             '2. Nf3 {[%clk 0:04:58.4]} *'
         )
         self.assertTrue(self.window._import_text(text))
+        self.assertEqual(self.window.analysis_clock_values[1].text(), "4m")
+        self.assertEqual(self.window.analysis_clock_last[1].text(), "Last 2.9 s")
+        from nocturne.gui.move_times import MoveTimeGraph
+        graphs = []
+
+        def inspect_graph():
+            dialog = self.app.activeModalWidget()
+            graph = dialog.findChild(MoveTimeGraph)
+            graphs.append((graph.samples, graph.grab().isNull()))
+            dialog.reject()
+
+        QTimer.singleShot(0, inspect_graph)
+        self.window._show_move_time_graph()
+        self.assertEqual(len(graphs), 1)
+        self.assertAlmostEqual(graphs[0][0][-1], 2.9)
+        self.assertFalse(graphs[0][1])
+        self.window.display_actions["detailed_clocks"].trigger()
         self.assertEqual(self.window.analysis_clock_values[1].text(), "0:04:58.4")
         self.assertEqual(self.window.analysis_clock_values[-1].text(), "0:04:58.9")
         visible_moves = self.window.analysis_history.toPlainText()
@@ -801,8 +827,8 @@ class GuiTests(unittest.TestCase):
             self.assertFalse(window.bottom_clock.isVisible())
             clock.return_value = 110.0
             action.trigger()
-            self.assertEqual(window.bottom_clock.text(), "00:50")
-            self.assertEqual(window.top_clock.text(), "01:00")
+            self.assertEqual(window.bottom_clock.text(), "50 s")
+            self.assertEqual(window.top_clock.text(), "1m")
             self.assertEqual(window.bottom_clock.objectName(), "activeClock")
             self.assertEqual(window.game._remaining, {1: 60, -1: 60})
             self.assertEqual(window.game.board.fen(), fen)

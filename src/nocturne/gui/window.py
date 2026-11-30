@@ -89,6 +89,7 @@ from .snapshot_dialog import SnapshotDialog
 from .analysis_history import AnalysisHistory
 from ..explorer import RATINGS, SPEEDS
 from .moves import MoveText
+from .move_times import show_move_times
 from .game_line import GameLine
 from .saved_game_preview import SavedGameMoves
 from .study_tabs import StudyTabBar
@@ -379,11 +380,16 @@ class MainWindow(QMainWindow):
         clock_row.setContentsMargins(12, 4, 12, 4)
         self.analysis_clock_names = {}
         self.analysis_clock_values = {}
+        self.analysis_clock_last = {}
         for color, title in ((1, "White"), (-1, "Black")):
             caption, value = label(title, "muted"), label("∞", "analysisClock")
             value.setAccessibleName(title + " chess clock")
             clock_row.addWidget(caption)
             clock_row.addWidget(value)
+            last = label("", "muted")
+            last.setToolTip("Time spent on this player’s most recent move.")
+            clock_row.addWidget(last)
+            self.analysis_clock_last[color] = last
             self.analysis_clock_names[color] = caption
             self.analysis_clock_values[color] = value
             if color == 1:
@@ -899,6 +905,7 @@ class MainWindow(QMainWindow):
         for key, text in (
             ("coordinates", "Coordinates"),
             ("show_clocks", "Clocks"),
+            ("detailed_clocks", "Detailed clock format"),
             ("overlays", "Analysis overlays"),
             ("show_eval_graph", "Evaluation graph"),
             ("animations", "Move animations"),
@@ -907,6 +914,7 @@ class MainWindow(QMainWindow):
             action = add(display, text, lambda checked, k=key: self._set_display(k, checked))
             action.setCheckable(True)
             self.display_actions[key] = action
+        add(display, "Move time graph…", self._show_move_time_graph)
         self.board_arrow_menu = display.addMenu("Board arrow layout")
         self.board_arrow_menu.menuAction().setToolTip(
             "Choose the arrow design and which analysis sources appear on the board."
@@ -1220,7 +1228,7 @@ class MainWindow(QMainWindow):
         move(dev, snapshots, ['Save analysis snapshots at node milestones', 'Compare saved analysis snapshots…'])
         group(display, 'Layout', ['Maia panels on the right', 'Arrange panels', 'Reset layout',
                                  'Classic Nibbler layout', 'Analysis on the left'])
-        group(display, 'Appearance', ['Coordinates', 'Clocks', 'Move animations', 'Light appearance', 'Board appearance…'])
+        group(display, 'Appearance', ['Coordinates', 'Clocks', 'Detailed clock format', 'Move animations', 'Light appearance', 'Board appearance…'])
         group(display, 'Board overlays', ['Analysis overlays', 'Show saved continuation arrows', 'Stockfish arrows by eval loss'])
         analysis_display = group(display, 'Analysis display', ['Stockfish variation text size',
             'Always show five Stockfish rows', 'Detailed analysis statistics', 'Show selective depth (seldepth)'])
@@ -4817,17 +4825,28 @@ class MainWindow(QMainWindow):
         top_color = 1 if self.board_view.flipped else -1
         values = self.game.clock_values()
         pgn_values = self.game.pgn_clock_values()
+        seconds = values if self.game.time_control.seconds else {
+            color: value[0] if value is not None else None for color, value in pgn_values.items()
+        }
+        show_hours = any(value is not None and value >= 3600 for value in seconds.values())
+        detailed = self.config.get("detailed_clocks", False)
         for color, value in self.analysis_clock_values.items():
             title = "White" if color == 1 else "Black"
             self.analysis_clock_names[color].setText(title)
-            if self.game.time_control.seconds:
-                value.setText(self._clock_text(values[color]))
-            elif pgn_values[color] is not None:
-                value.setText(pgn_values[color][1])
+            remaining = seconds[color]
+            if remaining is not None:
+                annotation = None if self.game.time_control.seconds else pgn_values[color]
+                value.setText(self._display_clock(remaining, show_hours, detailed, annotation))
             elif self.game.has_pgn_clocks:
                 value.setText("—")
             else:
                 value.setText("∞")
+            ply = self.game.cursor - int(self.game.board.turn == color)
+            last = self.game.move_time(ply) if self.analysis_mode and clocks_visible else None
+            last_label = self.analysis_clock_last[color]
+            last_label.setVisible(last is not None)
+            if last is not None:
+                last_label.setText(f"Last {last:.1f} s")
         material = sum(
             (1 if self.game.board.cells[s] > 0 else -1) * (0, 1, 3, 3, 5, 9, 0)[abs(self.game.board.cells[s])]
             for s in SQUARES
@@ -4843,7 +4862,7 @@ class MainWindow(QMainWindow):
                 ("White pieces" if color == 1 else "Black pieces")
                 + (f"  ·  +{balance}" if balance > 0 else "")
             )
-            clock.setText(self._clock_text(values[color]) if self.game.time_control.seconds else "∞")
+            clock.setText(self._display_clock(values[color], show_hours, detailed) if self.game.time_control.seconds else "∞")
             active = self.game.running and self.game.board.turn == color
             style = "activeClock" if active else "clock"
             if clock.objectName() != style:
@@ -4851,6 +4870,18 @@ class MainWindow(QMainWindow):
                 clock.style().unpolish(clock)
                 clock.style().polish(clock)
                 clock.updateGeometry()
+
+    @staticmethod
+    def _display_clock(seconds, show_hours, detailed, annotation=None):
+        if detailed:
+            return annotation[1] if annotation is not None else MainWindow._clock_text(seconds)
+        if seconds < 60:
+            return f"{seconds:.1f} s" if seconds < 10 else f"{int(seconds)} s"
+        hours, minutes = divmod(int(seconds) // 60, 60)
+        return f"{hours}h {minutes:02d}m" if show_hours else f"{minutes}m"
+
+    def _show_move_time_graph(self):
+        show_move_times(self.game, self.board_view.light, self)
 
     @staticmethod
     def _clock_text(seconds):
