@@ -500,6 +500,45 @@ class QtIntegration(unittest.TestCase):
             self.assertEqual(window.engine.connection.confirmed["MultiPV"], "3")
             self.assertEqual([a.data() for a in window.multipv_menu.actions() if a.isChecked()], [3])
 
+    def test_multipv_reapplied_after_new_study_and_rapid_changes(self):
+        with self.workspace() as window:
+            window.timer.stop()
+            profile = self.profile()
+            profile["arguments"].append("reset-multipv")
+            window.profiles = [profile]
+            window.config.update(engine_id="simulator", analysis_kind="infinite", multipv=4)
+            window._apply_settings()
+            window._schedule_engine()
+            self.wait_until(lambda: len(window.candidates.lines) == 4)
+            window._set_multipv(2)
+            window._set_multipv(5)
+            window._set_multipv(3)
+            self.wait_until(lambda: window.engine.connection.confirmed.get("MultiPV") == "3"
+                            and set(window.candidates.lines) == {1, 2, 3})
+            self.assertEqual(window.config["multipv"], 3)
+            window.game = Game.from_pgn("1.e4 e5 *")
+            window.game.navigate(0)
+            window._stop_engine()
+            window._refresh()
+            window._schedule_engine()
+            self.wait_until(lambda: set(window.candidates.lines) == {1, 2, 3})
+            self.assertEqual(window.engine.connection.confirmed["MultiPV"], "3")
+            window._navigate(1)
+            self.wait_until(lambda: set(window.candidates.lines) == {1, 2, 3})
+            self.assertEqual(window._effective_multipv(), 3)
+
+    def test_hover_over_empty_candidate_does_not_hide_first_result(self):
+        with self.workspace() as window:
+            panel = window.candidates
+            panel.set_multipv(2)
+            panel.clear()
+            panel.hovered = 2
+            info = {"multipv": 2, "pv": ["d2d4"], "san": ["d4"],
+                    "score": 10, "score_type": "cp", "score_value": 10,
+                    "depth": 1, "seldepth": 1, "nodes": 1}
+            panel.update_line(info, 1)
+            self.assertEqual(panel.lines[2]["pv"], ["d2d4"])
+
     def test_multipv_menu_controls_live_and_bounded_search_without_explore_mode(self):
         with self.workspace() as window:
             window.timer.stop()

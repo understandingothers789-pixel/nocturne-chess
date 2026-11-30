@@ -153,6 +153,14 @@ class UciConnection(QObject):
                 allocated, min(int(desired.get("Hash", 2048)), hash_option.maximum or 2048)))
         if desired.get("UCI_Chess960") and "UCI_Chess960" not in self.options:
             raise ValueError("This engine does not advertise Chess960 support")
+        study = self.pending[4]
+        if self.applied.get("__study") != study:
+            changes.append("new study: clear engine search state")
+            self.send("ucinewgame")
+            # Some engines reset options on ucinewgame. Do not trust values
+            # applied before the reset when configuring the next search.
+            self.applied.clear()
+            self.applied["__study"] = study
         for name, value in desired.items():
             option = self.options.get(name)
             if option is None:
@@ -166,16 +174,14 @@ class UciConnection(QObject):
                     raise ValueError(
                         f"Hash exceeds the current memory budget ({budget} MB). Reduce it in Engine → Hash."
                     )
-            if self.applied.get(name) != value:
+            # MultiPV is fundamental to the interpretation of every returned
+            # line. Reassert it for each search even if our previous request
+            # used the same value, including after a new-game reset.
+            if name == "MultiPV" or self.applied.get(name) != value:
                 changes.append(f"{name}={value}")
                 suffix = "" if option.kind == "button" else " value " + (value or "<empty>")
                 self.send("setoption name " + name + suffix)
                 self.applied[name] = value
-        study = self.pending[4]
-        if self.applied.get("__study") != study:
-            changes.append("new study: clear engine search state")
-            self.send("ucinewgame")
-            self.applied["__study"] = study
         preparation = "; ".join(changes) or "waiting for readiness"
         self.log.append("Preparation: " + preparation)
         self.status.emit(self.name + " · preparing engine…")

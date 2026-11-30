@@ -115,6 +115,8 @@ for raw in sys.stdin:
     elif line.startswith("setoption name "):
         name, sep, value = line[15:].partition(" value ")
         options[name] = value
+    elif line == "ucinewgame" and mode == "reset-multipv":
+        options["MultiPV"] = "1"
     elif line.startswith("position fen "):
         data = line[13:].split(" moves ")
         board = chess.Board(data[0], chess960=options.get("UCI_Chess960") == "true")

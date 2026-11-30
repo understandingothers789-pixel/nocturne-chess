@@ -395,7 +395,7 @@ class CandidatePanel(QWidget):
                 return
             self.pending.pop(rank, None)
             moves.cancel_preview()
-        if self.hovered == rank:
+        if self.hovered == rank and previous:
             self.pending[rank] = (info.copy(), turn, light, detailed)
             return
         if rank > self.slot_count:
