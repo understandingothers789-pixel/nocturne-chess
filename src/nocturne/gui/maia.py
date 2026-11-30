@@ -93,6 +93,10 @@ class MaiaControls(QWidget):
         self.status.setText("Maia-3 79M · local human-move predictions")
         self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.status.setObjectName("sectionNote")
+        self.device_status = ElidedLabel()
+        self.device_status.setObjectName("sectionNote")
+        self.device_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.set_device_status("not loaded")
         self.all_moves = QCheckBox("Maia moves")
         self.all_moves.setToolTip("Show the listed Maia moves, ranked by probability, with available Stockfish evaluations.")
         self.details = QPushButton("▸ Details")
@@ -113,6 +117,8 @@ class MaiaControls(QWidget):
         self.move_limit.valueChanged.connect(self.move_limit_changed)
         self.move_limit.hide()
         layout.addLayout(secondary)
+        layout.addWidget(self.device_status)
+        self.device_status.hide()
         self.move_limit_row = QWidget()
         limit_layout = QHBoxLayout(self.move_limit_row)
         limit_layout.setContentsMargins(0, 0, 0, 0)
@@ -223,11 +229,16 @@ class MaiaControls(QWidget):
 
     def _show_details(self, expanded):
         self.status.setVisible(expanded)
+        self.device_status.setVisible(expanded)
         self.move_limit.setVisible(expanded)
         self.move_limit_row.setVisible(expanded)
         self.range_controls.setVisible(expanded)
         self.exclusive_models.setVisible(expanded)
         self.details.setText("▾ Details" if expanded else "▸ Details")
+
+    def set_device_status(self, device):
+        text = "Maia device · " + ("not loaded yet" if device == "not loaded" else device)
+        self.device_status.setText(text)
 
     def _select(self, row, column):
         item = self.table.item(row, 0)

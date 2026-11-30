@@ -832,7 +832,7 @@ class GuiTests(unittest.TestCase):
         original = window.game.board.fen()
         button = window.maia_insights.legend_buttons["g1f3"]
         QApplication.sendEvent(button, QEvent(QEvent.Type.Enter))
-        self.assertNotEqual(window.board_view.display_board.fen(), original)
+        self.assertEqual(window.board_view.display_board.fen(), original)
         self.assertEqual(window.game.board.fen(), original)
         QApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
         self.assertEqual(window.board_view.display_board.fen(), original)
@@ -840,6 +840,18 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(window.game.sans, ["e4", "e5", "Nf3"])
         self.assertIn("Nf3", window.game.pgn())
         self.assertEqual(window.board_view.board.fen(), window.game.board.fen())
+
+    def test_maia_device_remains_visible_when_status_changes_and_clears_on_stop(self):
+        window = self.window
+        window.maia._set_device("DirectML · AMD Radeon")
+        window.maia.status.emit("Maia-3 79M · cached")
+        self.assertIn("DirectML · AMD Radeon", window.maia_controls.device_status.text())
+        self.assertIn("DirectML · AMD Radeon", window.maia_device_status_action.text())
+        window.maia_controls.details.setChecked(True)
+        self.assertFalse(window.maia_controls.device_status.isHidden())
+        window.maia.stop()
+        self.assertIn("not loaded yet", window.maia_controls.device_status.text())
+        self.assertIn("not loaded yet", window.maia_device_status_action.text())
 
     def test_candidate_menu_actions_use_the_displayed_line(self):
         base, job = self._three_pvs()

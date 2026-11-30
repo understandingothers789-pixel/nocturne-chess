@@ -245,6 +245,7 @@ class MainWindow(QMainWindow):
         self.maia.device_mode = self.config.get("maia_device", "auto")
         self.maia.changed.connect(self._maia_changed)
         self.maia.status.connect(self.maia_controls.status.setText)
+        self.maia.device_changed.connect(self._maia_device_status)
         self.leela_panel = LeelaPanel(self.data_directory, self.config, self)
         # Both engines wait for an explicit start after opening the app.
         self.leela_panel._paused_by_user = True
@@ -714,8 +715,6 @@ class MainWindow(QMainWindow):
         splitter.addWidget(self.panel)
         self.maia_insights = MaiaInsights()
         self.maia_insights.move_selected.connect(self._maia_move)
-        self.maia_insights.move_preview.connect(self._preview_maia_legend)
-        self.maia_insights.move_preview_end.connect(lambda: self._end_preview("maia-legend"))
         splitter.addWidget(self.maia_insights)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 0)
@@ -1074,6 +1073,9 @@ class MainWindow(QMainWindow):
         self.maia_arrows_action = add(maia_menu, "Show Maia rods (moves above 10%)", self._set_maia_arrows)
         self.maia_arrows_action.setCheckable(True)
         device_menu = maia_menu.addMenu("Inference device")
+        self.maia_device_status_action = device_menu.addAction("Current device · not loaded yet")
+        self.maia_device_status_action.setEnabled(False)
+        device_menu.addSeparator()
         self.maia_device_actions = {}
         for key, title in (("auto", "Auto · GPU when available"), ("cpu", "CPU only")):
             action = add(device_menu, title, lambda checked=False, value=key: self._set_maia_device(value))
@@ -2251,6 +2253,12 @@ class MainWindow(QMainWindow):
         self._request_maia()
         self._save()
 
+    def _maia_device_status(self, device):
+        self.maia_controls.set_device_status(device)
+        label = "not loaded yet" if device == "not loaded" else device
+        self.maia_device_status_action.setText("Current device · " + label)
+        self.maia_device_status_action.setToolTip("The device reported by the current Maia worker.")
+
     def _ensure_maia_gpu(self):
         if (self._closing or "--smoke-test" in sys.argv
                 or not getattr(sys, "frozen", False) or sys.platform != "win32"
@@ -2658,23 +2666,11 @@ class MainWindow(QMainWindow):
                                          f"Stockfish variation · {name} · ply {ply}")
 
     def _maia_move(self, uci):
-        self._end_preview("maia-legend")
         try:
             move = self.game.board.parse_uci(uci)
         except ValueError:
             return
         self._human_move(move)
-
-    def _preview_maia_legend(self, uci):
-        if not self.analysis_mode:
-            return
-        position = self.game.board.copy(history=False)
-        try:
-            move = position.parse_uci(uci)
-            position.push(move)
-        except ValueError:
-            return
-        self._show_move_preview("maia-legend", position, move, "Maia move preview")
 
     def _queue_secondary_analysis(self):
         if self._closing:

@@ -27,6 +27,7 @@ def ready_gpu_runtime(runtime):
 class MaiaController(QObject):
     changed = Signal(dict)
     status = Signal(str)
+    device_changed = Signal(str)
 
     def __init__(self, directory, parent=None):
         super().__init__(parent)
@@ -161,6 +162,7 @@ class MaiaController(QObject):
         if self._closing or not self._queued or self._failed:
             return
         if self.process.state() == QProcess.ProcessState.NotRunning:
+            self._set_device("not loaded")
             if getattr(sys, "frozen", False):
                 folder = Path(sys.executable).parent / "Maia"
                 command = [str(folder / "NocturneMaia.exe"), str(folder / "maia3-79m.pt")]
@@ -207,7 +209,7 @@ class MaiaController(QObject):
             background = self._prefetch_active
             if background and message.get("id") == background[0]:
                 if message.get("device"):
-                    self.device_label = message["device"]
+                    self._set_device(message["device"])
                 key = background[1]
                 self.cache.setdefault(key, {}).update(message.get("policies", {}))
                 self.cache.move_to_end(key)
@@ -225,7 +227,7 @@ class MaiaController(QObject):
                         self._dispatch()
                 continue
             if message.get("device"):
-                self.device_label = message["device"]
+                self._set_device(message["device"])
             if message.get("ready"):
                 self._ready = True
                 self._dispatch()
@@ -296,6 +298,7 @@ class MaiaController(QObject):
         self._prefetch_iter = iter(())
         self._buffer = b""
         self._cpu_retry = True
+        self._set_device("not loaded")
         if self._active and not self._queued:
             self._queued = self._active
         self._active = None
@@ -315,6 +318,7 @@ class MaiaController(QObject):
 
     def _finished(self, *args):
         self._ready = False
+        self._set_device("not loaded")
         if not self._closing:
             if self._retry_cpu():
                 return
@@ -339,7 +343,13 @@ class MaiaController(QObject):
         self._cpu_retry = False
         self._ready = False
         self._busy = False
+        self._set_device("not loaded")
         self.ratings = getattr(self, "ratings", RATINGS)
         self.outcomes = {}
         self.policies = {}
         self.changed.emit({})
+
+    def _set_device(self, value):
+        if isinstance(value, str) and value and value != self.device_label:
+            self.device_label = value
+            self.device_changed.emit(value)
