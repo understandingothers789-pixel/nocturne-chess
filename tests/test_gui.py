@@ -829,6 +829,13 @@ class GuiTests(unittest.TestCase):
         window = self.window
         window.maia_insights.set_data({"1800": {"g1f3": 0.6, "f1c4": 0.4}},
                                       window.game.board, 1800)
+        original = window.game.board.fen()
+        button = window.maia_insights.legend_buttons["g1f3"]
+        QApplication.sendEvent(button, QEvent(QEvent.Type.Enter))
+        self.assertNotEqual(window.board_view.display_board.fen(), original)
+        self.assertEqual(window.game.board.fen(), original)
+        QApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
+        self.assertEqual(window.board_view.display_board.fen(), original)
         window.maia_insights.legend_buttons["g1f3"].click()
         self.assertEqual(window.game.sans, ["e4", "e5", "Nf3"])
         self.assertIn("Nf3", window.game.pgn())

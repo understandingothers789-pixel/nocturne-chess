@@ -85,9 +85,11 @@ class OpeningExplorer(QWidget):
         header.addWidget(self.title, 1)
         self.filters_button = QPushButton("Filters")
         self.filters_button.setToolTip("Filter opening statistics by month and, for Lichess players, rating band.")
+        self.filters_button.setAccessibleName("Opening explorer filters")
         self.filters_button.clicked.connect(self.filters_requested)
         self.games_button = QPushButton("Games")
         self.games_button.setToolTip("Browse games that reached this position with the current filters.")
+        self.games_button.setAccessibleName("Browse opening explorer games")
         self.games_button.clicked.connect(self._show_games)
         self.lichess_button = QPushButton("↗")
         self.lichess_button.setFixedWidth(36)
@@ -129,7 +131,9 @@ class OpeningExplorer(QWidget):
         self.table.setShowGrid(False)
         self.table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerItem)
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.table.setToolTip("Click a move or select a row and press Enter to play it. Hover over a move to preview it.")
+        self.table.setToolTip("Click a move or select a row and press Enter to play it. Hover to preview; right-click to copy.")
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._copy_move)
         self.table.setMouseTracking(True)
         self.table.viewport().setMouseTracking(True)
         self.table.viewport().installEventFilter(self)
@@ -423,6 +427,25 @@ class OpeningExplorer(QWidget):
             identity, move = self.identity, self.rows[row]["uci"]
             self._end_preview()
             self.move_selected.emit(identity, move)
+
+    def _copy_move(self, point):
+        row = self.table.rowAt(point.y())
+        if not self.query or not 0 <= row < len(self.rows):
+            return
+        from PySide6.QtWidgets import QMenu
+
+        identity = self.identity
+        move = self.rows[row]
+        menu = QMenu(self.table)
+        san = menu.addAction("Copy move notation")
+        uci = menu.addAction("Copy engine coordinates")
+        selected = menu.exec(self.table.viewport().mapToGlobal(point))
+        if identity == self.identity:
+            if selected == san:
+                QApplication.clipboard().setText(move["san"])
+            elif selected == uci:
+                QApplication.clipboard().setText(move["uci"])
+        menu.deleteLater()
 
     def _preview(self, row, column):
         if self.query and 0 <= row < len(self.rows) and row != self._hover:

@@ -446,6 +446,8 @@ class MaiaOutcomeBar(QWidget):
 
 class MaiaInsights(QScrollArea):
     move_selected = Signal(str)
+    move_preview = Signal(str)
+    move_preview_end = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -470,7 +472,7 @@ class MaiaInsights(QScrollArea):
         trends.heading.addWidget(self.rating_chip)
         self.chart = RatingChart()
         self.chart.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.chart.setToolTip("The five most likely moves at the selected rating, plotted across equal-rated opponents. Changing the selected rating can replace a curve with another move. Hover a point for its percentage; click a move below to play it.")
+        self.chart.setToolTip("The five most likely moves at the selected rating, plotted across equal-rated opponents. Changing the selected rating can replace a curve with another move. Hover a point for its percentage; hover a move below to preview it or click to play it.")
         trends.content.addWidget(self.chart)
         legend = QWidget()
         legend.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
@@ -509,6 +511,7 @@ class MaiaInsights(QScrollArea):
         legend_key = (tuple(moves), board.fen(), bool(QApplication.instance().property("nocturneLightAppearance")))
         if legend_key != getattr(self, "_legend_key", None):
             self._legend_key = legend_key
+            self.move_preview_end.emit()
             while self.legend_layout.count():
                 item = self.legend_layout.takeAt(0)
                 if item.widget():
@@ -524,12 +527,40 @@ class MaiaInsights(QScrollArea):
                 self.chart.names[move] = name
                 button = FigurineToolButton(name)
                 button.setObjectName("curveLegend")
-                button.setToolTip(f"Play {name}")
+                button.setToolTip(f"Play {name}. Right-click to copy its notation.")
                 button.setStyleSheet(f"color: {curve_colors()[index]};")
                 button.clicked.connect(lambda checked=False, uci=move: self.move_selected.emit(uci))
+                button.setMouseTracking(True)
+                button.installEventFilter(self)
+                button.setProperty("maiaMove", move)
+                button.setProperty("maiaSan", name)
+                button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                button.customContextMenuRequested.connect(
+                    lambda point, widget=button: self._legend_menu(widget, point))
                 self.legend_layout.addWidget(button, 0, index)
                 self.legend_buttons[move] = button
         self.chart.update()
+
+    def eventFilter(self, watched, event):
+        from PySide6.QtCore import QEvent
+        if watched in self.legend_buttons.values():
+            if event.type() == QEvent.Type.Enter:
+                self.move_preview.emit(watched.property("maiaMove"))
+            elif event.type() in (QEvent.Type.Leave, QEvent.Type.Hide):
+                self.move_preview_end.emit()
+        return super().eventFilter(watched, event)
+
+    def _legend_menu(self, button, point):
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu(button)
+        san_action = menu.addAction("Copy move notation")
+        uci_action = menu.addAction("Copy engine coordinates")
+        chosen = menu.exec(button.mapToGlobal(point))
+        if chosen == san_action:
+            QApplication.clipboard().setText(button.property("maiaSan"))
+        elif chosen == uci_action:
+            QApplication.clipboard().setText(button.property("maiaMove"))
+        menu.deleteLater()
 
     def set_analysis(self, policy, board, lines):
         # Reuse assessments only when both Maia policy and relevant engine

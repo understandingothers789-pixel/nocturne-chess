@@ -468,6 +468,13 @@ class MainWindow(QMainWindow):
             (self.last_button, "Latest position"),
         ):
             widget.setAccessibleName(name)
+        for widget, tip in (
+            (self.first_button, "Go to the first position (Home)"),
+            (self.undo_button, "Go back one move (Left arrow)"),
+            (self.redo_button, "Go forward one move (Right arrow)"),
+            (self.last_button, "Go to the last position (End)"),
+        ):
+            widget.setToolTip(tip)
         for widget in (self.first_button, self.undo_button, self.redo_button, self.last_button):
             navigation.addWidget(widget)
         moves_layout.addLayout(navigation)
@@ -707,6 +714,8 @@ class MainWindow(QMainWindow):
         splitter.addWidget(self.panel)
         self.maia_insights = MaiaInsights()
         self.maia_insights.move_selected.connect(self._maia_move)
+        self.maia_insights.move_preview.connect(self._preview_maia_legend)
+        self.maia_insights.move_preview_end.connect(lambda: self._end_preview("maia-legend"))
         splitter.addWidget(self.maia_insights)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 0)
@@ -731,13 +740,15 @@ class MainWindow(QMainWindow):
         self.opening_coverage_label.setWordWrap(True)
         history_tools.addWidget(self.opening_coverage_label, 1)
         self.bottom_navigation_controls = []
-        for text, callback in (
-            ("|‹", lambda: self._navigate(0)),
-            ("‹", self._undo),
-            ("›", self._redo),
-            ("›|", lambda: self._navigate(len(self.game.moves))),
+        for text, callback, tip in (
+            ("|‹", lambda: self._navigate(0), "Go to the first position (Home)"),
+            ("‹", self._undo, "Go back one move (Left arrow)"),
+            ("›", self._redo, "Go forward one move (Right arrow)"),
+            ("›|", lambda: self._navigate(len(self.game.moves)), "Go to the last position (End)"),
         ):
             control = button(text, callback, "quiet")
+            control.setAccessibleName(tip)
+            control.setToolTip(tip)
             control.setFixedHeight(22)
             control.setStyleSheet("padding: 1px 8px;")
             history_tools.addWidget(control)
@@ -2647,11 +2658,23 @@ class MainWindow(QMainWindow):
                                          f"Stockfish variation · {name} · ply {ply}")
 
     def _maia_move(self, uci):
+        self._end_preview("maia-legend")
         try:
             move = self.game.board.parse_uci(uci)
         except ValueError:
             return
         self._human_move(move)
+
+    def _preview_maia_legend(self, uci):
+        if not self.analysis_mode:
+            return
+        position = self.game.board.copy(history=False)
+        try:
+            move = position.parse_uci(uci)
+            position.push(move)
+        except ValueError:
+            return
+        self._show_move_preview("maia-legend", position, move, "Maia move preview")
 
     def _queue_secondary_analysis(self):
         if self._closing:
