@@ -706,6 +706,7 @@ class MainWindow(QMainWindow):
         side.addWidget(self.save_label)
         splitter.addWidget(self.panel)
         self.maia_insights = MaiaInsights()
+        self.maia_insights.move_selected.connect(self._maia_move)
         splitter.addWidget(self.maia_insights)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 0)

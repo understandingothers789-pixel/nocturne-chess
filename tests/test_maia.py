@@ -120,7 +120,7 @@ class MaiaTests(unittest.TestCase):
         self.assertEqual(percentage(0), "0%")
         self.assertEqual(percentage(0.000001), "0.0001%")
 
-    def test_rating_chart_uses_exact_points_and_legend_toggle(self):
+    def test_rating_chart_uses_exact_points_and_legend_plays_move(self):
         from nocturne.core.rules import Board
         from nocturne.gui.maia_insights import MaiaInsights
         tools = MaiaInsights()
@@ -141,8 +141,11 @@ class MaiaTests(unittest.TestCase):
         plotted = {rating: point for point, move, rating, _ in tools.chart.points if move == "e2e4"}
         self.assertAlmostEqual(plotted[600].x(), tools.chart.plot_rect().left())
         self.assertAlmostEqual(plotted[3000].x(), tools.chart.plot_rect().right())
+        selected = []
+        tools.move_selected.connect(selected.append)
         tools.legend_buttons["e2e4"].click()
-        self.assertIn("e2e4", tools.chart.hidden_moves)
+        self.assertEqual(selected, ["e2e4"])
+        self.assertNotIn("e2e4", tools.chart.hidden_moves)
         tools.close()
         tools.deleteLater()
 

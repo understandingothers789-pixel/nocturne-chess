@@ -824,6 +824,16 @@ class GuiTests(unittest.TestCase):
         self.app.processEvents()
         return base, job
 
+    def test_maia_legend_plays_move_and_updates_pgn(self):
+        self._analysis_game("1.e4 e5 *")
+        window = self.window
+        window.maia_insights.set_data({"1800": {"g1f3": 0.6, "f1c4": 0.4}},
+                                      window.game.board, 1800)
+        window.maia_insights.legend_buttons["g1f3"].click()
+        self.assertEqual(window.game.sans, ["e4", "e5", "Nf3"])
+        self.assertIn("Nf3", window.game.pgn())
+        self.assertEqual(window.board_view.board.fen(), window.game.board.fen())
+
     def test_candidate_menu_actions_use_the_displayed_line(self):
         base, job = self._three_pvs()
         window = self.window

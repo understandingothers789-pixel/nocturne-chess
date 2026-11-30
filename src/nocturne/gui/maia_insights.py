@@ -445,6 +445,8 @@ class MaiaOutcomeBar(QWidget):
 
 
 class MaiaInsights(QScrollArea):
+    move_selected = Signal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setViewportMargins(42, 0, 0, 0)
@@ -468,7 +470,7 @@ class MaiaInsights(QScrollArea):
         trends.heading.addWidget(self.rating_chip)
         self.chart = RatingChart()
         self.chart.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.chart.setToolTip("The five most likely moves at the selected rating, plotted across equal-rated opponents. Changing the selected rating can replace a curve with another move. Hover a point for its percentage; click a legend to toggle a curve.")
+        self.chart.setToolTip("The five most likely moves at the selected rating, plotted across equal-rated opponents. Changing the selected rating can replace a curve with another move. Hover a point for its percentage; click a move below to play it.")
         trends.content.addWidget(self.chart)
         legend = QWidget()
         legend.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
@@ -522,10 +524,9 @@ class MaiaInsights(QScrollArea):
                 self.chart.names[move] = name
                 button = FigurineToolButton(name)
                 button.setObjectName("curveLegend")
-                button.setCheckable(True)
-                button.setChecked(move not in self.chart.hidden_moves)
+                button.setToolTip(f"Play {name}")
                 button.setStyleSheet(f"color: {curve_colors()[index]};")
-                button.toggled.connect(lambda checked, uci=move: self._toggle_curve(uci, checked))
+                button.clicked.connect(lambda checked=False, uci=move: self.move_selected.emit(uci))
                 self.legend_layout.addWidget(button, 0, index)
                 self.legend_buttons[move] = button
         self.chart.update()
@@ -583,10 +584,3 @@ class MaiaInsights(QScrollArea):
         else:
             self.blunder.setToolTip("Showing the previous results while analysis loads for this position.")
         return assessments
-
-    def _toggle_curve(self, uci, checked):
-        if checked:
-            self.chart.hidden_moves.discard(uci)
-        else:
-            self.chart.hidden_moves.add(uci)
-        self.chart.update()
