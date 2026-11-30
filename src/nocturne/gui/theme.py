@@ -85,6 +85,11 @@ def stylesheet(light: bool = False) -> str:
     QMainWindow#dockSurface::separator:hover {{ background: {scroll}; }}
     QFrame#panel, QFrame#playerCard {{ background: {panel}; border: 1px solid {border}; border-radius: 12px; }}
     QFrame#clockStrip {{ background: {panel}; border: 1px solid {border}; border-radius: 8px; }}
+    QFrame#analysisClockCard {{ background: {c['card']}; border: 1px solid {border}; border-radius: 6px; }}
+    QLabel#whiteClockMarker {{ background: #e9edf1; border: 1px solid #aab5bf; border-radius: 4px; }}
+    QLabel#blackClockMarker {{ background: #313a44; border: 1px solid #84919f; border-radius: 4px; }}
+    QLabel#clockCaption {{ color: {muted}; font-size: 12px; font-weight: 600; }}
+    QLabel#clockLastMove {{ color: {muted}; font-size: 11px; }}
     QFrame#sidebar {{ background: {panel}; border-right: 1px solid {border}; }}
     QLabel#brand {{ font-size: 21px; font-weight: 700; letter-spacing: 2px; }}
     QLabel#title {{ font-size: 28px; font-weight: 600; }}
@@ -92,7 +97,7 @@ def stylesheet(light: bool = False) -> str:
     QLabel#eyebrow {{ color: {muted}; font-size: 10px; font-weight: 600; letter-spacing: 1.6px; }}
     QLabel#score {{ font-size: 30px; font-weight: 600; }}
     QLabel#clock {{ font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 28px; font-weight: 600; }}
-    QLabel#analysisClock {{ font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 23px; font-weight: 600; }}
+    QLabel#analysisClock {{ font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 21px; font-weight: 600; }}
     QLabel#activeClock {{ background: {primary}; color: {primary_text}; border-radius: 8px;
         font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 28px; font-weight: 600; }}
     QPushButton {{ background: {raised}; border: 1px solid {border}; border-radius: 8px; padding: 8px 12px; font-weight: 500; }}

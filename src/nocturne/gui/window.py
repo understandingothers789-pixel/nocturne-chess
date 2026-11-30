@@ -377,23 +377,36 @@ class MainWindow(QMainWindow):
         self.analysis_clocks = QFrame()
         self.analysis_clocks.setObjectName("clockStrip")
         clock_row = QHBoxLayout(self.analysis_clocks)
-        clock_row.setContentsMargins(12, 4, 12, 4)
+        clock_row.setContentsMargins(4, 4, 4, 4)
+        clock_row.setSpacing(4)
         self.analysis_clock_names = {}
         self.analysis_clock_values = {}
         self.analysis_clock_last = {}
         for color, title in ((1, "White"), (-1, "Black")):
-            caption, value = label(title, "muted"), label("∞", "analysisClock")
+            card = QFrame()
+            card.setObjectName("analysisClockCard")
+            card_layout = QHBoxLayout(card)
+            card_layout.setContentsMargins(9, 2, 9, 2)
+            card_layout.setSpacing(6)
+            marker = QLabel()
+            marker.setObjectName("whiteClockMarker" if color == 1 else "blackClockMarker")
+            marker.setFixedSize(9, 9)
+            caption, value = label(title, "clockCaption"), label("∞", "analysisClock")
             value.setAccessibleName(title + " chess clock")
-            clock_row.addWidget(caption)
-            clock_row.addWidget(value)
-            last = label("", "muted")
+            last = label("", "clockLastMove")
             last.setToolTip("Time spent on this player’s most recent move.")
-            clock_row.addWidget(last)
+            if color == 1:
+                for widget in (marker, caption, value, last):
+                    card_layout.addWidget(widget)
+                card_layout.addStretch(1)
+            else:
+                card_layout.addStretch(1)
+                for widget in (last, value, caption, marker):
+                    card_layout.addWidget(widget)
+            clock_row.addWidget(card, 1)
             self.analysis_clock_last[color] = last
             self.analysis_clock_names[color] = caption
             self.analysis_clock_values[color] = value
-            if color == 1:
-                clock_row.addStretch()
         board_layout.addWidget(self.analysis_clocks)
         self.board_view = BoardWidget()
         self.board_view.move_requested.connect(self._human_move)
