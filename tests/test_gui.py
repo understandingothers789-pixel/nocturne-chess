@@ -727,13 +727,27 @@ class GuiTests(unittest.TestCase):
             dialog = self.app.activeModalWidget()
             graph = dialog.findChild(MoveTimeGraph)
             graphs.append((graph.samples, graph.grab().isNull()))
-            dialog.reject()
+            QTimer.singleShot(2000, dialog, dialog.reject)
+            position = graph._bar(0).center().toPoint()
+            event = QMouseEvent(QEvent.Type.MouseMove, QPointF(position),
+                                QPointF(graph.mapToGlobal(position)), Qt.MouseButton.NoButton,
+                                Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+            QApplication.sendEvent(graph, event)
+            self.assertEqual(graph.hovered, 0)
+            from nocturne.gui.hover_preview import MiniBoard
+            preview = dialog.findChild(MiniBoard)
+            self.assertEqual(preview.board.fen(), self.window.game.position_at_node(
+                self.window.game._line_nodes[1]).fen())
+            QTest.mouseClick(graph, Qt.MouseButton.LeftButton, pos=position)
 
         QTimer.singleShot(0, inspect_graph)
         self.window._show_move_time_graph()
         self.assertEqual(len(graphs), 1)
         self.assertAlmostEqual(graphs[0][0][-1], 2.9)
         self.assertFalse(graphs[0][1])
+        self.assertEqual(self.window.game.cursor, 1)
+        self.window.game.select_node(self.window.game.mainline_node(3))
+        self.window._refresh()
         self.window.display_actions["detailed_clocks"].trigger()
         self.assertEqual(self.window.analysis_clock_values[1].text(), "0:04:58.4")
         self.assertEqual(self.window.analysis_clock_values[-1].text(), "0:04:58.9")

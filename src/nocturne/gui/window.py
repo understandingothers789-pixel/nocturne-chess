@@ -934,9 +934,9 @@ class MainWindow(QMainWindow):
              "Their backgrounds use Nibbler's expected-score colors. " + loss_colors),
             ("lichess-evaluation", "Lichess · evaluation", lichess_cutoff + " Circles show signed centipawns from "
              "White’s perspective, using the same colors as Lichess · ranked. " + loss_colors),
-            ("nibbler", "Nibbler", "Stockfish only. Circles show pawn evaluations from White’s perspective. Alternatives at "
+            ("nibbler", "Nibbler Centipawns", "Stockfish only. Circles show pawn evaluations from White’s perspective. Alternatives at "
              "least 10 percentage points behind the leader in expected score are hidden. " + loss_colors),
-            ("nibbler-centipawns", "Nibbler · centipawns", "Stockfish evaluations in the previous whole-centipawn format. "
+            ("nibbler-centipawns", "Nibbler Centipawns Smaller", "Stockfish evaluations in the previous whole-centipawn format. "
              "Alternatives at least 10 percentage points behind the leader in expected score are hidden. " + loss_colors),
             ("nibbler-win-percentage", "Nibbler · expected score", "Circles show expected score for the side to move "
              "as a percentage. Alternatives at least 10 percentage points behind the leader are hidden. " + loss_colors),
