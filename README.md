@@ -21,6 +21,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Nocturne Chess 0.5.7.226 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.226/NocturneChess-0.5.7.226-Windows-x64-unsigned.zip?download=1).** Refines the analysis clock strip with compact player panels, color markers and quieter last-move times. Focused Windows clock tests and packaged startup checks passed.
+
 **[Download Nocturne Chess 0.5.7.225 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.225/NocturneChess-0.5.7.225-Windows-x64-unsigned.zip?download=1).** Reapplies MultiPV for each search, configures engine options after new-study resets, and prevents hover from hiding the first result in an empty candidate row. Focused Windows tests and packaged startup checks passed.
 
 **[Download Nocturne Chess 0.5.7.224 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.224/NocturneChess-0.5.7.224-Windows-x64-unsigned.zip?download=1).** The move time graph previews positions on hover and opens them on click, with a refreshed chart layout. The Nibbler evaluation layouts have clearer names. Focused Windows tests and packaged startup checks passed.
