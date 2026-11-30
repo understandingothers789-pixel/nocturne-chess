@@ -210,6 +210,15 @@ class LeelaLineTests(unittest.TestCase):
                     self.assertEqual(sent[3]['Backend'], 'onnx-dml')
                     self.assertEqual(sent[3]['BackendOptions'], 'gpu=1')
                     self.assertEqual(sent[3]['MinibatchSize'], 8)
+                    white_or_black_context = sent[4]
+                    panel.follow_board_flip(config['leela_side'] == 'white')
+                    panel.timer.stop()
+                    panel._start()
+                    flipped = panel.engine.connection.request.call_args.args
+                    self.assertNotEqual(flipped[4], white_or_black_context)
+                    self.assertEqual(flipped[3]['ContemptMode'], config['leela_side'] + '_side_analysis')
+                    panel._start()
+                    self.assertEqual(panel.engine.connection.request.call_args.args[4], flipped[4])
                     config['leela_limit'] = 'time'
                     panel.follow_stockfish = True
                     panel._start()

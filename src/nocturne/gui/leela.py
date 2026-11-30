@@ -555,6 +555,9 @@ class LeelaPanel(QWidget):
                               infinite=self.follow_stockfish or cfg['leela_limit'] == 'infinite',
                               nodes_only=cfg['leela_limit'] == 'nodes',
                               time_nodes_only=True,
+                              # Lc0 reuses its tree at the same position. Reset it when the
+                              # WDL model changes, even within the same study.
+                              search_context=(cfg['leela_side'], cfg['leela_rating'], cfg['leela_gap']),
                               arguments=['--backend=onnx-dml', f'--backend-opts=gpu={cfg["leela_device"]}',
                                          f'--minibatch-size={batch}', '--weights=' + self.weights])
         except (ValueError, OSError) as exc:

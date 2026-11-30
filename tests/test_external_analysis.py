@@ -163,6 +163,12 @@ class QtIntegration(unittest.TestCase):
         log = "\n".join(controller.connection.log)
         self.assertIn("> stop", log)
         self.assertIn("> isready", log)
+        self.assertEqual(list(controller.connection.log).count("> ucinewgame"), 1)
+        new = controller.start(game, limits, sys.executable, arguments=[SIMULATOR],
+                               search_context=("black", 2400, 100))
+        self.wait_until(lambda: any(g == new and k == "result" for g, k, p in messages))
+        self.assertEqual(controller.connection.process.processId(), pid)
+        self.assertEqual(list(controller.connection.log).count("> ucinewgame"), 2)
         new = controller.start(game, limits, sys.executable, arguments=[SIMULATOR, "single-pv"])
         self.wait_until(lambda: any(g == new and k == "result" for g, k, p in messages))
         self.assertNotEqual(controller.connection.process.processId(), pid)

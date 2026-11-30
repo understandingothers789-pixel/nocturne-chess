@@ -82,6 +82,7 @@ class EngineController(QObject):
         time_enabled=True,
         time_nodes_only=False,
         adaptive_hash=False,
+        search_context=None,
     ):
         if not external:
             raise ValueError("Select your Stockfish or another UCI executable first")
@@ -131,8 +132,9 @@ class EngineController(QObject):
                 go += " searchmoves " + " ".join(valid)
         self._busy = True
         self._startup_retries = 0
-        self._startup_request = (external, list(arguments or []), position, go, desired, game.id, adaptive_hash) if kind == "analysis" else None
-        self.connection.request(self.generation, position, go, desired, game.id, adaptive_hash=adaptive_hash)
+        study = game.id if search_context is None else (game.id, search_context)
+        self._startup_request = (external, list(arguments or []), position, go, desired, study, adaptive_hash) if kind == "analysis" else None
+        self.connection.request(self.generation, position, go, desired, study, adaptive_hash=adaptive_hash)
         if self._startup_request:
             self._startup_watch.start()
         return self.generation
