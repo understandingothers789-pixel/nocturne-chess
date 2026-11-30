@@ -277,6 +277,51 @@ class NetworkTests(unittest.TestCase):
         QTest.qWait(30)
         self.assertEqual(len(self.server.requests), 1)
 
+    def test_masters_lookahead_fills_five_cache_entries_without_switching_the_visible_panel(self):
+        window = MainWindow(Path(self.tmp.name) / "app")
+        try:
+            window.timer.stop()
+            window.autosave_timer.stop()
+            window.analysis_mode = True
+            window._analysis_enabled = False
+            window.config.update(mode="analysis", explorer_source="masters", explorer_enabled=True,
+                                 explorer_statistics=True, maia_enabled=True)
+            window.tabs.setCurrentIndex(1)
+            client = window.explorer.client
+            client.base_url = self.server.base_url
+            client.interval_ms, client.debounce_ms = 20, 0
+            client.network.setProxy(QNetworkProxy(QNetworkProxy.ProxyType.NoProxy))
+            game = Game.from_pgn("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *")
+            positions = [ExplorerQuery(game.position_at_node(node).fen()) for node in game._line_nodes]
+            client.cache.put(positions[0].key, statistics(positions[0].fen))
+            window.game = game
+            game.navigate(0)
+            window._sync_explorer()
+            self.assertFalse(window.explorer.lookup_pending)
+            self.assertTrue(window.blunder_scroll.isHidden())
+            self.wait_for(lambda: bool(client.cache.get(positions[5].key)))
+            self.assertEqual(window.explorer.query, positions[0])
+            self.assertEqual(len(self.server.requests), 5)
+            self.assertTrue(all(client.cache.get(query.key) for query in positions[:6]))
+            self.assertIsNone(client.cache.get(positions[6].key))
+
+            game.navigate(5)
+            window._sync_explorer()
+            self.assertFalse(window.explorer.lookup_pending)
+            self.assertTrue(window.explorer.statistics_origin.startswith("Cached"))
+            self.assertTrue(window.blunder_scroll.isHidden())
+            self.assertEqual(len(self.server.requests), 5)
+            client.prefetch([])
+            self.server.body = b'{"white":0,"draws":0,"black":0,"moves":[]}'
+            game.navigate(6)
+            window._sync_explorer()
+            self.assertTrue(window.blunder_scroll.isHidden())
+            self.wait_for(lambda: not window.explorer.lookup_pending)
+            self.assertFalse(window.blunder_scroll.isHidden())
+        finally:
+            window.close()
+            window.deleteLater()
+
     def test_game_samples_and_pgn_use_current_position_and_only_official_token_scope(self):
         board = Board()
         board.play_uci("e2e4")

@@ -31,14 +31,27 @@ class ExplorerClient(QObject):
         self.deadline = QTimer(self)
         self.deadline.setSingleShot(True)
         self.deadline.timeout.connect(self._timeout)
+        self.prefetch_timer = QTimer(self)
+        self.prefetch_timer.setSingleShot(True)
+        self.prefetch_timer.timeout.connect(self._send_prefetch)
+        self._prefetch = []
+        self.foreground_ready = False
         self.reply = None
         self.query = None
         self.generation = 0
         self.last_sent = -math.inf
         self._send_after = -math.inf
         self._service_deadlines = {}
+        self._pacing_peer = None
+        self._yield_to_peer = False
         self.saved = None
         self._lichess_token = ""
+
+    def prioritize_over(self, background):
+        self._pacing_peer = background
+        background._pacing_peer = self
+        background._yield_to_peer = True
+        background._service_deadlines = self._service_deadlines
 
     @property
     def blocked_until(self):
@@ -88,6 +101,9 @@ class ExplorerClient(QObject):
         self.generation += 1
         self.timer.stop()
         self.deadline.stop()
+        self.prefetch_timer.stop()
+        self._prefetch.clear()
+        self.foreground_ready = False
         reply, self.reply = self.reply, None
         if reply:
             reply.abort()
@@ -105,6 +121,7 @@ class ExplorerClient(QObject):
                 origin = "Cached · " + time.strftime("%Y-%m-%d %H:%M", time.localtime(stamp))
                 self.result.emit(query.key, self.saved, origin)
                 if not force and time.time() - stamp < CACHE_AGE:
+                    self.foreground_ready = True
                     self.status.emit(query.key, origin)
                     return
             except ValueError:
@@ -122,34 +139,70 @@ class ExplorerClient(QObject):
             return
         # Qt/platform timers can fire early. Enforce pacing using the clock at
         # dispatch, including debounce and Retry-After, rather than timer accuracy.
-        now = time.monotonic()
-        due = max(self._send_after, self.last_sent + self.interval_ms / 1000, self.blocked_until)
-        if now < due:
-            self.timer.start(max(1, math.ceil((due - now) * 1000)))
+        wait = self._dispatch_wait(self._send_after)
+        if wait:
+            self.timer.start(wait)
             return
-        query, generation = self.query, self.generation
+        self._begin_request(self.query)
+
+    def _dispatch_wait(self, earliest=-math.inf):
+        peer = self._pacing_peer
+        if peer and (peer.reply is not None or (self._yield_to_peer and
+                     (peer.timer.isActive() or peer.prefetch_timer.isActive()))):
+            return 100
+        last_sent = max(self.last_sent, peer.last_sent) if peer else self.last_sent
+        due = max(earliest, last_sent + self.interval_ms / 1000, self.blocked_until)
+        return max(0, math.ceil((due - time.monotonic()) * 1000))
+
+    def prefetch(self, queries):
+        self._prefetch = list({query.key: query for query in queries if query != self.query}.values())[:5]
+        self._queue_prefetch()
+
+    def _queue_prefetch(self):
+        if (self._prefetch and self.foreground_ready and self.reply is None
+                and not self.timer.isActive() and not self.prefetch_timer.isActive()
+                and time.monotonic() >= self.blocked_until):
+            self.prefetch_timer.start(max(1, self._dispatch_wait()))
+
+    def _send_prefetch(self):
+        if not self.foreground_ready or self.reply or self.timer.isActive() or time.monotonic() < self.blocked_until:
+            return
+        wait = self._dispatch_wait()
+        if wait:
+            self.prefetch_timer.start(wait)
+            return
+        while self._prefetch:
+            query = self._prefetch.pop(0)
+            cached = self.cache.get(query.key)
+            if not cached or time.time() - cached[0] >= CACHE_AGE:
+                self._begin_request(query, background=True)
+                return
+
+    def _begin_request(self, query, *, background=False):
+        generation = self.generation
         request = self.request_for(query)
         self.last_sent = time.monotonic()
         reply = self.network.get(request)
         self.reply = reply
         reply._body = bytearray()
         reply._failure = ""
+        reply._label = query.label
         reply.readyRead.connect(lambda: self._read(reply))
-        reply.finished.connect(lambda: self._finished(reply, query, generation))
+        reply.finished.connect(lambda: self._finished(reply, query, generation, background=background))
         self.deadline.start(self.timeout_ms)
 
     def _read(self, reply):
         reply._body.extend(bytes(reply.readAll()))
         if len(reply._body) > MAX_RESPONSE:
-            reply._failure = f"{self.query.label} response exceeds the size limit"
+            reply._failure = f"{reply._label} response exceeds the size limit"
             reply.abort()
 
     def _timeout(self):
         if self.reply:
-            self.reply._failure = f"{self.query.label} request timed out"
+            self.reply._failure = f"{self.reply._label} request timed out"
             self.reply.abort()
 
-    def _finished(self, reply, query, generation):
+    def _finished(self, reply, query, generation, *, background=False):
         if generation != self.generation or reply is not self.reply:
             reply.deleteLater()
             return
@@ -163,13 +216,14 @@ class ExplorerClient(QObject):
                 seconds = 60
             seconds = max(60, min(3600, seconds))
             self.blocked_until = time.monotonic() + seconds
-            self._failed(f"{query.label} rate limit · retry in {seconds} s")
+            self._request_failed(f"{query.label} rate limit · retry in {seconds} s", background)
         elif code in (401, 403) and query.source in ("masters", "lichess"):
-            self._failed(f"{query.label} access token required · Database → Lichess access token…")
+            self._request_failed(f"{query.label} access token required · Database → Lichess access token…", background)
         elif reply._failure:
-            self._failed(reply._failure)
+            self._request_failed(reply._failure, background)
         elif reply.error() != QNetworkReply.NetworkError.NoError or code != 200:
-            self._failed(f"{query.label} unavailable (HTTP {code})" if code else f"{query.label} unavailable · check your connection")
+            self._request_failed(f"{query.label} unavailable (HTTP {code})" if code else
+                                 f"{query.label} unavailable · check your connection", background)
         else:
             self._read(reply)
             try:
@@ -178,16 +232,25 @@ class ExplorerClient(QObject):
                 payload = json.loads(reply._body)
                 if query.source == "chessdb" and isinstance(payload, dict) and payload.get("status") == "rate limit exceeded":
                     self.blocked_until = time.monotonic() + 60
-                    self._failed("ChessDB rate limit · retry in 60 s")
+                    self._request_failed("ChessDB rate limit · retry in 60 s", background)
                     reply.deleteLater()
                     return
                 data = parse_statistics(payload, query)
                 self.cache.put(query.key, data)
-                self.result.emit(query.key, data, f"Live · {query.label}")
-                self.status.emit(query.key, f"Live · {query.label}")
+                if not background:
+                    self.foreground_ready = True
+                    self.result.emit(query.key, data, f"Live · {query.label}")
+                    self.status.emit(query.key, f"Live · {query.label}")
+                self._queue_prefetch()
             except (ValueError, TypeError, UnicodeError):
-                self._failed(f"{query.label} returned invalid data")
+                self._request_failed(f"{query.label} returned invalid data", background)
         reply.deleteLater()
+
+    def _request_failed(self, message, background):
+        if background:
+            self._prefetch.clear()
+        else:
+            self._failed(message)
 
     def _failed(self, message):
         if self.saved:

@@ -1,5 +1,6 @@
 """Compact opening statistics, separate from engine ranking and evaluation."""
 
+from dataclasses import replace
 from urllib.parse import quote
 
 from PySide6.QtCore import QEvent, QRectF, Qt, QUrl, Signal
@@ -61,6 +62,7 @@ class OpeningExplorer(QWidget):
         self.statistics = None
         self.statistics_origin = ""
         self.statistics_status = ""
+        self.lookup_pending = False
         self._hover = None
         self._compact_empty = False
         self.flipped = False
@@ -167,6 +169,7 @@ class OpeningExplorer(QWidget):
     def set_position(self, board, identity, enabled, source="masters", speed="all", rating=0, *,
                      endgame=False, since="", until="", groups=()):
         if not enabled:
+            self.lookup_pending = False
             self._set_compact_empty(False)
             self.client.cancel()
             self.query = None
@@ -184,6 +187,7 @@ class OpeningExplorer(QWidget):
                 raise ValueError("Opening explorer supports standard chess; Chess960 is unavailable")
             query = ExplorerQuery(board.fen(), source, speed, rating, since, until, groups)
         except ValueError as exc:
+            self.lookup_pending = False
             self.client.cancel()
             self.query = None
             self._opening_query = self._tablebase_query = None
@@ -205,12 +209,23 @@ class OpeningExplorer(QWidget):
             self._failed_tablebase_key = None
         self._load_query(query)
 
+    def prefetch_line(self, board, moves):
+        if not self.query or self.query.source != "masters":
+            return
+        position = board.copy(history=False)
+        queries = []
+        for move in moves:
+            position.push(move)
+            queries.append(replace(self.query, fen=position.fen()))
+        self.client.prefetch(queries)
+
     def _load_query(self, query, *, force=False):
         if not force and self.query == query:
             return
         self._end_preview()
         self._set_compact_empty(False)
         self.query = query
+        self.lookup_pending = True
         self._clear_statistics()
         self.rows = []
         self.table.setRowCount(0)
@@ -291,6 +306,7 @@ class OpeningExplorer(QWidget):
     def _result(self, key, data, origin):
         if not self.query or self.query.key != key:
             return
+        self.lookup_pending = False
         self._end_preview()
         self.statistics = data
         self.statistics_origin = origin
@@ -365,6 +381,8 @@ class OpeningExplorer(QWidget):
 
     def _status(self, key, message):
         if self.query and self.query.key == key:
+            if not message.startswith("Loading "):
+                self.lookup_pending = False
             if self.statistics_status != message:
                 self.statistics_status = message
                 self.statistics_changed.emit()

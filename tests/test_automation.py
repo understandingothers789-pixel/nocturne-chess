@@ -222,7 +222,8 @@ class AutomationTests(unittest.TestCase):
         window.candidates._action(1, "pin")
         update = frozen | dict(depth=9, nodes=1200, score=60, score_value=60)
         window._review_message(window._review["generation"], "info", update)
-        self.assertEqual(window.candidates.lines[1], frozen)
+        self.assertEqual(window.candidates.display_line(1), frozen)
+        self.assertEqual(window.candidates.lines[1]["nodes"], 1200)
         self.assertEqual(window._last_info["nodes"], 1200)
         self.assertEqual(window.eval_label.text(), "+0.60")
 

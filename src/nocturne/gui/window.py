@@ -248,6 +248,7 @@ class MainWindow(QMainWindow):
         self.leela_panel = LeelaPanel(self.data_directory, self.config, self)
         # Both engines wait for an explicit start after opening the app.
         self.leela_panel._paused_by_user = True
+        self.leela_panel.follow_board_flip(self.board_view.flipped)
         self.leela_panel.move_selected.connect(self._maia_move)
         self.leela_panel.preview.connect(self._preview_leela)
         self.leela_panel.preview_end.connect(lambda: self._end_preview('leela'))
@@ -589,6 +590,7 @@ class MainWindow(QMainWindow):
         self.explorer.hide()
         self._explorer_active = False
         self.opening_coverage = OpeningCoverage(self.data_directory / "opening-cache.sqlite3", self)
+        self.explorer.client.prioritize_over(self.opening_coverage.client)
         token_path = self.data_directory / "lichess-token"
         if token_path.exists():
             try:
@@ -1481,7 +1483,6 @@ class MainWindow(QMainWindow):
                 menu.setEnabled(self.config.get("explorer_source") == "lichess")
         if self._explorer_active and not active:
             self.explorer._end_preview()
-        self._sync_explorer_meter()
         self.explorer.flipped = self.board_view.flipped
         self.explorer.game = self.game
         game_id = self.game.metadata.get("lichess_game_id", self.game.headers.get("LichessId", ""))
@@ -1498,6 +1499,8 @@ class MainWindow(QMainWindow):
                                    self.config.get("explorer_source", "masters"),
                                    self.config.get("explorer_speed", "all"),
                                    self.config.get("explorer_rating", 0), endgame=active, **self._explorer_filters())
+        if active and lookup:
+            self.explorer.prefetch_line(self.game.board, self.game.moves[self.game.cursor:self.game.cursor + 5])
         if active and not self._explorer_active and self._dock_workspace is None:
             self.right_detail_splitter.setSizes([500, 220, 70])
         self._explorer_active = active
@@ -1567,8 +1570,12 @@ class MainWindow(QMainWindow):
                      and explorer.statistics and explorer.statistics.get("total", 0) > 0)
         endgame = bool(enabled and explorer.query and explorer.query.source == "tablebase"
                        and explorer.identity == self._position_identity())
-        show_explorer = enabled and (endgame or games or not (masters and tools))
-        show_meter = tools and not (endgame or (masters and games))
+        checking_masters = (enabled and masters and self.config.get("explorer_statistics")
+                            and (self._dock_workspace is not None or self.tabs.currentIndex() == 1)
+                            and (explorer.identity != self._position_identity()
+                                 or (explorer.lookup_pending and explorer.query.source == "masters")))
+        show_explorer = enabled and (endgame or games or checking_masters or not (masters and tools))
+        show_meter = tools and not (endgame or (masters and (games or checking_masters)))
         if explorer.isHidden() == show_explorer:
             explorer.setVisible(show_explorer)
         if self.blunder_scroll.isHidden() == show_meter:
@@ -4613,6 +4620,7 @@ class MainWindow(QMainWindow):
         if defer_secondary:
             self._navigation_refresh_identity = self._position_identity()
             self._navigation_refresh_timer.start()
+            self._sync_explorer_meter()
         else:
             self._navigation_refresh_timer.stop()
             self._navigation_refresh_identity = None
@@ -4886,6 +4894,7 @@ class MainWindow(QMainWindow):
         self.pause_button.setText("Pause")
         self._history_signature = None
         self.board_view.flipped = mode == "human_ai" and self.config.get("human_color") == -1
+        self.leela_panel.follow_board_flip(self.board_view.flipped)
         self.eval_bar.flipped = self.board_view.flipped
         self._workspace(mode == "analysis")
         if mode != "analysis":
@@ -5073,7 +5082,11 @@ class MainWindow(QMainWindow):
     def _flip(self):
         self.board_view.flip()
         self.explorer.flipped = self.board_view.flipped
-        self.leela_panel.follow_board_flip(self.board_view.flipped)
+        self.leela_panel.follow_board_flip(
+            self.board_view.flipped,
+            resume=(self.analysis_mode and self._analysis_enabled and not self.paused
+                    and not self.leela_panel.stopped_explicitly),
+        )
         self.eval_bar.flipped = self.board_view.flipped
         self.eval_bar.update()
         self._update_players()

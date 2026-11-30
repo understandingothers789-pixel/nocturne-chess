@@ -68,11 +68,15 @@ class LeelaLineTests(unittest.TestCase):
                 self.assertTrue(panel.timer.isActive())
                 self.assertFalse(panel._paused_by_user)
                 panel.pause_search()
-                window._request_maia()
+                panel.lines[1] = {"pv": ["e2e4"]}
+                window._flip()
                 self.assertTrue(panel.timer.isActive())
+                self.assertEqual(panel.identity[2], "black")
+                self.assertFalse(panel.lines)
                 panel.pause_search(explicit=True)
-                window._request_maia()
+                window._flip()
                 self.assertFalse(panel.timer.isActive())
+                self.assertEqual(panel.identity[2], "white")
             finally:
                 window.close()
                 window.deleteLater()

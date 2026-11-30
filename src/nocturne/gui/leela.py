@@ -388,7 +388,7 @@ class LeelaPanel(QWidget):
         self.follow_stockfish = False
         self._status('Leela · Stockfish node limit reached' if completed else 'Leela · auto-evaluation paused')
 
-    def _settings(self, *args, opponent=False):
+    def _settings(self, *args, opponent=False, resume=False):
         if opponent:
             gap = self.rating.value() - self.opponent.value()
             self.gap.blockSignals(True)
@@ -422,11 +422,17 @@ class LeelaPanel(QWidget):
         self.identity = None
         self.settings_changed.emit()
         if self.game and self.active:
-            self.request(self.game, follow_stockfish=self.follow_stockfish)
+            self.request(self.game, force=resume, reuse_completed=resume, follow_stockfish=self.follow_stockfish)
 
-    def follow_board_flip(self, flipped):
-        if self.follow_board.isChecked():
-            self.side.setCurrentIndex(1 if flipped else 0)
+    def follow_board_flip(self, flipped, *, resume=False):
+        side = 1 if flipped else 0
+        if self.follow_board.isChecked() and self.side.currentIndex() != side:
+            resume = resume and (not self.config.get("leela_on_demand", False)
+                                 or self.engine.busy or self.identity in self.completed_cache)
+            self.side.blockSignals(True)
+            self.side.setCurrentIndex(side)
+            self.side.blockSignals(False)
+            self._settings(resume=resume)
 
     def _verify_engine(self, profile):
         required = {'ContemptMode', 'Contempt', 'WDLCalibrationElo', 'UCI_ShowWDL'}
