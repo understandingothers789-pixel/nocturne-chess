@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
     QSizePolicy, QStyledItemDelegate, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from ..core.notation import PgnGame, write_pgn
+from ..core.variation import mainline, ordered_edges
 from ..explorer import GAME_ID, ExplorerCache, ExplorerQuery, chessdb_score, tablebase_outcome
 from .explorer_client import ExplorerClient
 from .explorer_dialogs import ExplorerGamesDialog, lichess_game_url
@@ -261,26 +263,54 @@ class OpeningExplorer(QWidget):
         elif self.query:
             self.client.load(self.query, force=True)
 
+    @staticmethod
+    def _lichess_pgn_url(pgn, color, ply):
+        # The Lichess analysis route replaces underscores with spaces and caps the PGN path.
+        if "_" in pgn:
+            return None
+        encoded = quote(pgn, safe="()/=*$").replace("%20", "_")
+        if len(encoded) > 5000:
+            return None
+        return QUrl.fromEncoded(f"https://lichess.org/analysis/pgn/{encoded}{color}#{ply}".encode("ascii"))
+
     def _open_lichess(self):
         if not self.query or self.query.source not in ("masters", "lichess"):
             return
         color = "?color=black" if self.flipped else ""
         paste_pgn = None
+        notice = ""
+        linked_game = GAME_ID.fullmatch(self.lichess_game_id)
         if self.game and len(self.game.nodes) > 1:
             game = self.game
             if game.current_node != game.mainline_node(game.cursor):
                 game = game.fork_for_analysis()
                 game.promote_current_line()
             pgn = game.pgn()
-            encoded = quote(pgn, safe="")
-            if len(encoded) <= 5000 and "_" not in pgn:
-                board = self.game.board
-                ply = (board.fullmove - 1) * 2 + (board.turn == -1)
-                url = QUrl.fromEncoded(f"https://lichess.org/analysis/pgn/{encoded}{color}#{ply}".encode("ascii"))
-            else:
+            board = game.board
+            ply = (board.fullmove - 1) * 2 + (board.turn == -1)
+            url = self._lichess_pgn_url(pgn, color, ply)
+            if url is None:
+                headers = {key: value for key, value in game.headers.items()
+                           if key in ("Event", "Site", "Date", "Round", "White", "Black", "WhiteElo", "BlackElo", "Variant")
+                           and len(value) <= 120 and "_" not in value and "+" not in value}
+                compact = PgnGame(headers, game.initial_fen, result=pgn.rsplit(None, 1)[-1],
+                                  edges=ordered_edges(game.nodes))
+                url = self._lichess_pgn_url(write_pgn(compact), color, ply)
+                notice = "Opened the full move tree on Lichess without annotations."
+            if url is None:
+                compact.edges = []
+                compact.moves = [game.nodes[node].move for node in mainline(game.nodes)[1:]]
+                url = self._lichess_pgn_url(write_pgn(compact), color, ply)
+                notice = "Opened the selected line on Lichess. The full PGN was copied."
                 paste_pgn = pgn
-                url = QUrl(f"https://lichess.org/analysis{color}#menu")
-        elif GAME_ID.fullmatch(self.lichess_game_id):
+            if url is None and linked_game:
+                url = lichess_game_url(self.query, self.lichess_game_id, self.flipped, source=self.lichess_game_source)
+                notice = "Opened the original game on Lichess. The full PGN was copied."
+            if url is None:
+                fen = board.fen().replace(" ", "_")
+                url = QUrl(f"https://lichess.org/analysis/standard/{fen}{color}")
+                notice = "The game is too long for a link. Its full PGN was copied."
+        elif linked_game:
             url = lichess_game_url(self.query, self.lichess_game_id, self.flipped, source=self.lichess_game_source)
         else:
             fen = self.query.fen.replace(" ", "_")
@@ -289,8 +319,8 @@ class OpeningExplorer(QWidget):
             QApplication.clipboard().setText(paste_pgn)
         if not QDesktopServices.openUrl(url):
             self.status_label.setText("Could not open the default browser.")
-        elif paste_pgn is not None:
-            self.status_label.setText("PGN copied. Paste it into the PGN box on Lichess.")
+        elif notice:
+            self.status_label.setText(notice)
 
     def _show_games(self):
         if not self.query or self.query.source not in ("masters", "lichess") or not self.statistics:

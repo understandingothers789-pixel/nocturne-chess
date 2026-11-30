@@ -560,19 +560,26 @@ class CachedGuiTests(unittest.TestCase):
                     explorer.lichess_button.click()
                     url = open_url.call_args.args[0]
                     self.assertEqual(url.fragment(), "2")
-                    self.assertEqual(Game.from_pgn(url.path().removeprefix("/analysis/pgn/")).sans,
+                    self.assertEqual(Game.from_pgn(url.path().removeprefix("/analysis/pgn/").replace("_", " ")).sans,
                                      ["e4", "e5", "Nf3", "Nc6"])
                     game.select_node(game.nodes[0].children[1])
                     explorer.lichess_button.click()
                     url = open_url.call_args.args[0]
                     self.assertEqual(url.fragment(), "1")
-                    self.assertEqual(Game.from_pgn(url.path().removeprefix("/analysis/pgn/")).sans,
+                    self.assertEqual(Game.from_pgn(url.path().removeprefix("/analysis/pgn/").replace("_", " ")).sans,
                                      ["d4", "d5"])
                     self.assertEqual(game.nodes[game.nodes[0].children[0]].san, "e4")
                     game.nodes[0].comment = "A" * 6000
                     explorer.lichess_button.click()
-                    self.assertEqual(open_url.call_args.args[0].path(), "/analysis")
-                    self.assertIn("A" * 6000, QApplication.clipboard().text())
+                    url = open_url.call_args.args[0]
+                    self.assertEqual(url.fragment(), "1")
+                    compact = Game.from_pgn(url.path().removeprefix("/analysis/pgn/").replace("_", " "))
+                    self.assertEqual(compact.sans, ["d4", "d5"])
+                    self.assertEqual(len(compact.nodes[0].children), 2)
+                    self.assertIn("without annotations", explorer.status_label.text())
+                    game.nodes[0].comment = "A note with an underscore_like_this"
+                    explorer.lichess_button.click()
+                    self.assertIn("without annotations", explorer.status_label.text())
             finally:
                 explorer.close_client()
                 explorer.deleteLater()
