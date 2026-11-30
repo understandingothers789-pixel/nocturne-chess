@@ -918,7 +918,7 @@ class MainWindow(QMainWindow):
                           "winning-chance loss grows and are hidden at 20 percentage points or more.")
         choices = (
             ("classic", "Nocturne Classic", "Shows every available Stockfish MultiPV line with no evaluation cutoff. "
-             "Stockfish circles show signed centipawns from White’s perspective. "
+             "Stockfish circles show pawn evaluations from White’s perspective. "
              "Numbered rods show Leela ranks when available, or Maia ranks for moves above 10% predicted popularity. "
              "Saved continuation arrows follow the separate Display setting."),
             ("lichess", "Lichess", lichess_cutoff),
@@ -926,7 +926,7 @@ class MainWindow(QMainWindow):
              "Their backgrounds use Nibbler's expected-score colors. " + loss_colors),
             ("lichess-evaluation", "Lichess · evaluation", lichess_cutoff + " Circles show signed centipawns from "
              "White’s perspective, using the same colors as Lichess · ranked. " + loss_colors),
-            ("nibbler", "Nibbler", "Stockfish only. Circles show centipawns from White’s perspective. Alternatives at "
+            ("nibbler", "Nibbler", "Stockfish only. Circles show pawn evaluations from White’s perspective. Alternatives at "
              "least 10 percentage points behind the leader in expected score are hidden. " + loss_colors),
             ("nibbler-multipv", "Nibbler · MultiPV", "Thin rods and rank circles for every available Stockfish line "
              "within the MultiPV count. There is no score cutoff. " + loss_colors),
@@ -934,7 +934,7 @@ class MainWindow(QMainWindow):
         for key, title, tip in (*choices, *(
             (key, " + ".join(names),
              f"Compare the top two moves from {' and '.join(names)}. "
-             + ("Stockfish shows signed centipawns from White’s perspective and the other source shows rank. "
+             + ("Stockfish shows pawn evaluations from White’s perspective and the other source shows rank. "
                 if "Stockfish" in names else "Each source shows its own rank. ")
              + "Shared moves show both labels. Stockfish and Leela have no score cutoff. "
              + ("Maia uses moves above 10% predicted popularity." if "Maia" in names else ""))
@@ -4372,8 +4372,8 @@ class MainWindow(QMainWindow):
             "evaluation and Maia and Leela show their ranks. A two-color arrow shows agreement.</p>"
             "<h3>→ Stockfish arrows in Nocturne Classic</h3>"
             "<p>Blue is the top engine recommendation and gray arrows are other candidates. "
-            "Stockfish circles show a signed evaluation from White’s perspective, such as +263 for +2.63, "
-            "-004 for −0.04, or -M4 for Black to mate in four. Extreme scores show 9.99+ or -9.99-. "
+            "Stockfish circles show a signed evaluation from White’s perspective, such as +2.63, "
+            "-0.04, or -M4 for Black to mate in four. Extreme scores show 9.99+ or -9.99-. "
             "With candidate loss colors enabled, green, yellow and red show loss relative to the best move.</p>"
             "<h3>① Numbered rods: Maia or Leela</h3>"
             "<p>For Maia, <b>1 means the most likely human move</b> at the selected rating. "

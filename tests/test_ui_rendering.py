@@ -188,7 +188,7 @@ class RenderingTests(unittest.TestCase):
             self.assertNotEqual(with_arrows, board.grab().toImage())
         self.assertEqual([(move, width) for move, width, _ in board._lichess_arrows()], [(e4, 15), (d4, 12)])
         self.assertEqual([(move, color.name(), label) for move, color, label in board._nibbler_arrows()],
-                         [(e4, "#66aaaa", "40"), (d4, "#66aa66", "35")])
+                         [(e4, "#66aaaa", "+0.40"), (d4, "#66aa66", "+0.35")])
         window.board_arrow_actions["nibbler-multipv"].trigger()
         self.assertEqual([(move, color.name(), label) for move, color, label in board._nibbler_arrows()],
                          [(e4, "#66aaaa", "1"), (d4, "#66aa66", "2"), (c4, "#cc6666", "3")])
@@ -199,7 +199,7 @@ class RenderingTests(unittest.TestCase):
             board.grab()
         self.assertTrue(draw.call_args.kwargs["occupied"])
         self.assertEqual([board._stockfish_badge_label(move) for move, _, _ in draw.call_args.args[1]],
-                         ["+040", "+035", "-400"])
+                         ["+0.40", "+0.35", "-4.00"])
 
         for key, expected, unique in (
             ("stockfish-leela", [("Stockfish", 1), ("Leela", 1)], {d4, nc3}),
@@ -211,7 +211,7 @@ class RenderingTests(unittest.TestCase):
             self.assertEqual(set(arrows), unique | {e4})
             self.assertEqual(arrows[e4], expected)
             self.assertEqual(board._paired_badge_labels(e4, arrows[e4]),
-                             [(source, "+040" if source == "Stockfish" else str(rank)) for source, rank in expected])
+                             [(source, "+0.40" if source == "Stockfish" else str(rank)) for source, rank in expected])
             self.assertEqual(sum(action.isChecked() for action in window.board_arrow_actions.values()), 1)
             self.assertEqual(window.store.get("settings")["board_arrow_layout"], key)
             self.assertTrue(all(name in window.board_arrow_key.text() for name, _ in expected))
@@ -231,7 +231,7 @@ class RenderingTests(unittest.TestCase):
         ])
         self.assertEqual([(move.uci(), color.name(), label) for move, color, label in board._nibbler_arrows()],
                          list(zip(moves, ("#66aaaa", "#66aa66", "#cccc66", "#cc6666"),
-                                  ("0", "0", "0", "0"))))
+                                  ("+0.00", "+0.00", "+0.00", "+0.00"))))
 
     def test_nibbler_labels_use_white_centipawns_and_mate_distance(self):
         board = BoardWidget()
@@ -244,15 +244,15 @@ class RenderingTests(unittest.TestCase):
                 board.set_position(position)
             move = board.legal_by_uci["d2d4" if turn == 1 else "e7e5"]
             for kind, value, expected in (
-                ("cp", 63, "63"), ("cp", 263, "263"), ("cp", -450, "-450"),
-                ("cp", 999, "999"), ("cp", -999, "-999"),
+                ("cp", 63, "+0.63"), ("cp", 263, "+2.63"), ("cp", -450, "-4.50"),
+                ("cp", 999, "+9.99"), ("cp", -999, "-9.99"),
                 ("cp", 1000, "9.99+"), ("cp", -1000, "-9.99-"),
                 ("mate", 4, "M4"), ("mate", -4, "-M4"),
             ):
                 board.set_recommendations([(move, 1, "", None, (kind, value * turn, None))])
                 self.assertEqual(next(board._nibbler_arrows())[2], expected)
             board.set_recommendations([(move, 1, "", None, ("cp", -4 * turn, None))])
-            self.assertEqual(board._stockfish_badge_label(move), "-004")
+            self.assertEqual(board._stockfish_badge_label(move), "-0.04")
 
     def test_lichess_gray_arrows_match_reference_svg_widths_and_opacity(self):
         board = BoardWidget()

@@ -865,7 +865,7 @@ moving pieces or using the engine. Service availability and data coverage vary.
   adds signed Stockfish scores in the same colors. **Nocturne Classic** puts
   Stockfish scores in circles along its arrows and shows ranks on Maia or Leela
   rods. In pair layouts, each color identifies a source. Stockfish shows a
-  score such as `+263` or `-004`, from White's perspective, and Maia and Leela
+  score such as `+2.63` or `-0.04`, from White's perspective, and Maia and Leela
   show ranks. Shared arrows display both labels.
 - **Nibbler** displays compact Stockfish scores. **Nibbler · MultiPV** uses
   thin rods and rank circles for every available candidate in the selected

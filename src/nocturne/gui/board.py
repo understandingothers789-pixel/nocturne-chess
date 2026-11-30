@@ -540,7 +540,7 @@ class BoardWidget(QWidget):
             painter.setPen(QColor("#171c1e"))
             painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, str(rank))
 
-    def _stockfish_badge_label(self, move, *, compact=False):
+    def _stockfish_badge_label(self, move):
         score = self.recommendation_scores.get(move)
         if score is None:
             return "?"
@@ -552,7 +552,7 @@ class BoardWidget(QWidget):
             return "9.99+"
         if value < -999:
             return "-9.99-"
-        return str(value) if compact else f"{value:+04d}"
+        return f"{value / 100:+.2f}"
 
     def _draw_stockfish_badges(self, painter, entries, unit, *, inset=0, occupied=()):
         font = QFont("Segoe UI")
@@ -668,7 +668,7 @@ class BoardWidget(QWidget):
                 continue
             if loss >= 0.10:
                 continue
-            yield move, color, self._stockfish_badge_label(move, compact=True)
+            yield move, color, self._stockfish_badge_label(move)
 
     def _nibbler_destination(self, move):
         if getattr(self.board, "chess960", False) and self.board.cells[move.to_sq] * self.board.turn > 0:
