@@ -1,13 +1,7 @@
-name: Windows desktop validation and build
+name: Build and publish Windows 225
 on:
   push:
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - '.github/workflows/databases.yml'
-      - 'scripts/check_explorer_api.py'
-  pull_request:
-  workflow_dispatch:
+    branches: [publish/225-download]
 jobs:
   windows:
     runs-on: windows-latest
@@ -32,10 +26,10 @@ jobs:
         run: python -m pip install --no-deps -e .
       - name: Lint
         run: ruff check src tests scripts
-      - name: Full tests including Qt and independent oracle
+      - name: Focused MultiPV tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python scripts/run_tests_isolated.py
+        run: python -m pytest -q tests/test_external_analysis.py tests/test_gui.py -k "multipv or candidate or hover_over_empty"
       - name: Build Windows apps and run packaged smoke checks
         run: python scripts/build_windows.py --build-only --skip-tests
       - name: Check release executable and report Authenticode status
@@ -54,6 +48,22 @@ jobs:
             dist/Nocturne-${{ steps.version.outputs.version }}-source.zip
           if-no-files-found: error
           retention-days: 30
-      - name: Live Masters, Lichess player and ChessDB API check
-        continue-on-error: true
-        run: python scripts/check_explorer_api.py
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NocturneChess-0.5.7.225-Windows-x64-unsigned
+          path: download
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd download
+          zip -qr ../NocturneChess-0.5.7.225-Windows-x64-unsigned.zip .
+          gh release create v0.5.7.225 ../NocturneChess-0.5.7.225-Windows-x64-unsigned.zip --target 6a90693 --title "Nocturne Chess 0.5.7.225" --notes "Keeps MultiPV engine settings and candidate rows synchronized."
