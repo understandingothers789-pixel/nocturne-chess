@@ -21,6 +21,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Nocturne Chess 0.5.7.220 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.220/NocturneChess-0.5.7.220-Windows-x64-unsigned.zip?download=1).** Maia's active CPU or GPU remains visible under Details and Engine → Models → Maia-3 79M → Inference device. Moves by Rating no longer previews the board on hover. Windows tests and packaged startup checks passed.
+
 **[Download Nocturne Chess 0.5.7.219 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.219/NocturneChess-0.5.7.219-Windows-x64-unsigned.zip?download=1).** Hover a Maia graph move to preview it. Right-click Maia or database moves to copy SAN or UCI notation. Navigation buttons show their keyboard shortcuts. Windows tests and packaged startup checks passed.
 
 **[Download Nocturne Chess 0.5.7.218 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.218/NocturneChess-0.5.7.218-Windows-x64-unsigned.zip?download=1).** Click a move below Moves by Rating to play it and add it to the game. Windows tests and packaged startup checks passed.
