@@ -21,6 +21,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Nocturne Chess 0.5.7.216 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.216/NocturneChess-0.5.7.216-Windows-x64-unsigned.zip?download=1).** The Lichess arrow uses a compact PGN when annotations would otherwise stop the game from loading. It keeps the move tree and jumps to the selected position. Windows tests and packaged startup checks passed.
+
 **[Download Nocturne Chess 0.5.7.215 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.215/NocturneChess-0.5.7.215-Windows-x64-unsigned.zip?download=1).** Adds Stockfish variation menu tooltips and fixes pinning, PGN copying and checkpoint menu actions. Leela follows board flips when Follow board is enabled. Lichess Masters preloads the next five positions and shows a loading state while results are pending. Windows tests and packaged startup checks passed.
 
 **[Download Nocturne Chess 0.5.7.214 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.214/NocturneChess-0.5.7.214-Windows-x64-unsigned.zip?download=1).** Scrolled Stockfish previews reuse positions, and Leela opens the displayed continuation even when newer analysis is queued. Right-click a scrolled preview line to open the position shown. Windows tests and packaged startup checks passed.
@@ -772,8 +774,10 @@ name to read it in full. These are historical results, not engine scores.
 sets an inclusive month range. Click either date field to open a calendar,
 or type the month. Choose **Lichess players** in the dialog to select rating
 bands. The **↗** button in the explorer header opens the full game on Lichess
-at the selected move. When a game is too large for the link, Nocturne copies
-the PGN and opens Lichess analysis so you can paste it. **Games** shows the samples
+at the selected move. For large PGNs, Nocturne can omit annotations or open the
+selected line and copy the full PGN. If the line itself exceeds Lichess’s link
+limit, the arrow opens the linked game or current position and copies the PGN.
+**Games** shows the samples
 returned for the current position and filters, with players, ratings, the
 played move, the result, and the date when available. Filter the list by played
 move or sample type, or choose **Explorer filters…** to change the date and
