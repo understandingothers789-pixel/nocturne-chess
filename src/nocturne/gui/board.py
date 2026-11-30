@@ -272,7 +272,7 @@ class BoardWidget(QWidget):
             if self.arrow_layout in LICHESS_ARROW_LAYOUTS:
                 candidates = [move for move, _, _ in self._lichess_arrows()]
                 destinations = [move.to_sq for move in candidates]
-            elif self.arrow_layout in ("nibbler", "nibbler-multipv"):
+            elif self.arrow_layout in ("nibbler", "nibbler-centipawns", "nibbler-win-percentage", "nibbler-multipv"):
                 candidates = [move for move, _, _ in self._nibbler_arrows()]
                 destinations = [self._nibbler_destination(move) for move in candidates]
             else:
@@ -668,7 +668,16 @@ class BoardWidget(QWidget):
                 continue
             if loss >= 0.10:
                 continue
-            yield move, color, self._stockfish_badge_label(move)
+            label = self._stockfish_badge_label(move)
+            score = self.recommendation_scores.get(move)
+            if score and self.arrow_layout == "nibbler-win-percentage":
+                value = _nibbler_expectation(score)
+                label = str(min(99 if value < 1 else 100, math.floor(value * 100 + 0.5)))
+            elif score and self.arrow_layout == "nibbler-centipawns" and score[0] == "cp":
+                value = score[1] * self.board.turn
+                if abs(value) <= 999:
+                    label = str(value)
+            yield move, color, label
 
     def _nibbler_destination(self, move):
         if getattr(self.board, "chess960", False) and self.board.cells[move.to_sq] * self.board.turn > 0:
@@ -680,7 +689,7 @@ class BoardWidget(QWidget):
         markers = {}
         multipv = self.arrow_layout == "nibbler-multipv"
         shaft = max(2.0, unit * 0.046) if multipv else 8
-        radius = max(8.0, unit * 0.14) if multipv else max(15.0, unit * 0.16)
+        radius = max(8.0, unit * 0.14) if multipv else max(12.0, unit * 0.14)
         for move, color, label in self._nibbler_arrows():
             destination = self._nibbler_destination(move)
             start = self.square_rect(move.from_sq).center()
@@ -697,12 +706,13 @@ class BoardWidget(QWidget):
                 stroke.setAlpha(170)
             painter.setPen(QPen(stroke, shaft, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
             painter.drawLine(start, target)
-        font = QFont("Arial")
-        font.setPixelSize(max(9, round(unit * 0.156)) if multipv else max(12, min(18, round(unit * 0.24))))
+        font = QFont("Arial" if multipv else "Segoe UI")
+        font.setWeight(QFont.Weight.Normal if multipv else QFont.Weight.DemiBold)
+        font.setPixelSize(max(9, round(unit * 0.156)) if multipv else max(10, min(15, round(unit * 0.15))))
         painter.setFont(font)
         metrics = painter.fontMetrics()
         for target, color, label in markers.values():
-            marker_radius = max(radius, (metrics.horizontalAdvance(label) + 8) / 2)
+            marker_radius = max(radius, (metrics.horizontalAdvance(label) + (8 if multipv else 9)) / 2)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(color)
             painter.drawEllipse(target, marker_radius, marker_radius)
@@ -931,7 +941,7 @@ class BoardWidget(QWidget):
         if not preview and self.overlays:
             if self.arrow_layout in LICHESS_ARROW_LAYOUTS:
                 self._draw_lichess_arrows(painter, unit)
-            elif self.arrow_layout in ("nibbler", "nibbler-multipv"):
+            elif self.arrow_layout in ("nibbler", "nibbler-centipawns", "nibbler-win-percentage", "nibbler-multipv"):
                 self._draw_nibbler_arrows(painter, unit)
             elif self.arrow_layout in BOARD_ARROW_PAIRS:
                 self._draw_paired_arrows(painter, unit)

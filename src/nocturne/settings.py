@@ -11,7 +11,8 @@ BOARD_ARROW_PAIRS = {
     "leela-maia": ("Leela", "Maia"),
 }
 LICHESS_ARROW_LAYOUTS = ("lichess", "lichess-ranked", "lichess-evaluation")
-BOARD_ARROW_LAYOUTS = ("classic", *LICHESS_ARROW_LAYOUTS, "nibbler", "nibbler-multipv", *BOARD_ARROW_PAIRS)
+BOARD_ARROW_LAYOUTS = ("classic", *LICHESS_ARROW_LAYOUTS, "nibbler", "nibbler-centipawns",
+                       "nibbler-win-percentage", "nibbler-multipv", *BOARD_ARROW_PAIRS)
 
 DEFAULTS = {
     "mode": "analysis",

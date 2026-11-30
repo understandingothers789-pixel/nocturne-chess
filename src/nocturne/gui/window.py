@@ -936,6 +936,10 @@ class MainWindow(QMainWindow):
              "White’s perspective, using the same colors as Lichess · ranked. " + loss_colors),
             ("nibbler", "Nibbler", "Stockfish only. Circles show pawn evaluations from White’s perspective. Alternatives at "
              "least 10 percentage points behind the leader in expected score are hidden. " + loss_colors),
+            ("nibbler-centipawns", "Nibbler · centipawns", "Stockfish evaluations in the previous whole-centipawn format. "
+             "Alternatives at least 10 percentage points behind the leader in expected score are hidden. " + loss_colors),
+            ("nibbler-win-percentage", "Nibbler · expected score", "Circles show expected score for the side to move "
+             "as a percentage. Alternatives at least 10 percentage points behind the leader are hidden. " + loss_colors),
             ("nibbler-multipv", "Nibbler · MultiPV", "Thin rods and rank circles for every available Stockfish line "
              "within the MultiPV count. There is no score cutoff. " + loss_colors),
         )
@@ -4875,10 +4879,14 @@ class MainWindow(QMainWindow):
     def _display_clock(seconds, show_hours, detailed, annotation=None):
         if detailed:
             return annotation[1] if annotation is not None else MainWindow._clock_text(seconds)
-        if seconds < 60:
-            return f"{seconds:.1f} s" if seconds < 10 else f"{int(seconds)} s"
-        hours, minutes = divmod(int(seconds) // 60, 60)
-        return f"{hours}h {minutes:02d}m" if show_hours else f"{minutes}m"
+        seconds = max(0, seconds)
+        hours, remainder = divmod(int(seconds), 3600)
+        minutes, whole_seconds = divmod(remainder, 60)
+        if show_hours:
+            return f"{hours}:{minutes:02d}:{whole_seconds:02d}"
+        if seconds < 10:
+            return f"0:{seconds:04.1f}"
+        return f"{minutes}:{whole_seconds:02d}"
 
     def _show_move_time_graph(self):
         show_move_times(self.game, self.board_view.light, self)

@@ -575,12 +575,12 @@ class GuiTests(unittest.TestCase):
         window.game.metadata["mode"] = "analysis"
         window.game._remaining = {1: 280, -1: 290}
         window._refresh()
-        self.assertEqual(window.analysis_clock_values[1].text(), "4m")
-        self.assertEqual(window.analysis_clock_values[-1].text(), "4m")
+        self.assertEqual(window.analysis_clock_values[1].text(), "4:40")
+        self.assertEqual(window.analysis_clock_values[-1].text(), "4:50")
         window.game._remaining = {1: 3668, -1: 59}
         window._update_players()
-        self.assertEqual(window.analysis_clock_values[1].text(), "1h 01m")
-        self.assertEqual(window.analysis_clock_values[-1].text(), "59 s")
+        self.assertEqual(window.analysis_clock_values[1].text(), "1:01:08")
+        self.assertEqual(window.analysis_clock_values[-1].text(), "0:00:59")
         window.game._remaining = {1: 280, -1: 290}
         window.display_actions["detailed_clocks"].trigger()
         self.assertEqual(window.analysis_clock_values[1].text(), "04:40")
@@ -718,7 +718,7 @@ class GuiTests(unittest.TestCase):
             '2. Nf3 {[%clk 0:04:58.4]} *'
         )
         self.assertTrue(self.window._import_text(text))
-        self.assertEqual(self.window.analysis_clock_values[1].text(), "4m")
+        self.assertEqual(self.window.analysis_clock_values[1].text(), "4:58")
         self.assertEqual(self.window.analysis_clock_last[1].text(), "Last 2.9 s")
         from nocturne.gui.move_times import MoveTimeGraph
         graphs = []
@@ -827,8 +827,8 @@ class GuiTests(unittest.TestCase):
             self.assertFalse(window.bottom_clock.isVisible())
             clock.return_value = 110.0
             action.trigger()
-            self.assertEqual(window.bottom_clock.text(), "50 s")
-            self.assertEqual(window.top_clock.text(), "1m")
+            self.assertEqual(window.bottom_clock.text(), "0:50")
+            self.assertEqual(window.top_clock.text(), "1:00")
             self.assertEqual(window.bottom_clock.objectName(), "activeClock")
             self.assertEqual(window.game._remaining, {1: 60, -1: 60})
             self.assertEqual(window.game.board.fen(), fen)
