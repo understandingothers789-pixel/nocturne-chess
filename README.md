@@ -21,6 +21,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Nocturne Chess 0.5.7.215 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.215/NocturneChess-0.5.7.215-Windows-x64-unsigned.zip?download=1).** Adds Stockfish variation menu tooltips and fixes pinning, PGN copying and checkpoint menu actions. Leela follows board flips when Follow board is enabled. Lichess Masters preloads the next five positions and shows a loading state while results are pending. Windows tests and packaged startup checks passed.
+
 **[Download Nocturne Chess 0.5.7.214 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.214/NocturneChess-0.5.7.214-Windows-x64-unsigned.zip?download=1).** Scrolled Stockfish previews reuse positions, and Leela opens the displayed continuation even when newer analysis is queued. Right-click a scrolled preview line to open the position shown. Windows tests and packaged startup checks passed.
 
 **[Download Nocturne Chess 0.5.7.213 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.213/NocturneChess-0.5.7.213-Windows-x64-unsigned.zip?download=1).** UCI engine profiles offers separate buttons for the latest official and development Stockfish builds. Arrow badges are slightly larger and keep a steadier text size. Windows tests and packaged startup checks passed.
