@@ -226,7 +226,6 @@ class AnalysisHistory(QWidget):
         self.panel.preview.connect(self._preview)
         self.panel.preview_end.connect(self.preview_end)
         self.panel.navigate.connect(self._insert)
-        self.panel.set_maia(enabled=False)
         self.panel.hide()
         layout.addWidget(self.panel)
         self.result_scroll = QScrollArea()
@@ -381,7 +380,7 @@ class AnalysisHistory(QWidget):
             for rank, move in enumerate(self.anchor, 1):
                 info = by_move.get(move)
                 if info:
-                    self.panel.update_line(dict(info, multipv=rank), self.turn)
+                    self.panel.update_line(dict(info, multipv=rank), self.turn, light=self.panel.light)
                     header = self.panel.rows[rank][1]
                     header.setText(f'Rank at checkpoint: #{info["multipv"]}')
                     header.show()
@@ -390,7 +389,7 @@ class AnalysisHistory(QWidget):
                     self.panel.rows[rank][2].setText(f'{name} — Not in captured MultiPV')
         else:
             for info in lines.values():
-                self.panel.update_line(info, self.turn)
+                self.panel.update_line(info, self.turn, light=self.panel.light)
 
     def _preview(self, rank, ply):
         info = self.panel.lines.get(rank)

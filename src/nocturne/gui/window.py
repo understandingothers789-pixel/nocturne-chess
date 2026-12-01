@@ -2627,7 +2627,7 @@ class MainWindow(QMainWindow):
         rating = self.config.get("maia_rating", 1800)
         policy = (policies.get(str(rating), {}) if self.analysis_mode and self.config.get("maia_enabled", True)
                   else {})
-        self.candidates.set_maia(policy, rating, self.config.get("maia_enabled", True) and self.analysis_mode)
+        self._set_candidate_maia(policy, rating)
         self.maia_controls.set_policy(policy, self.game.board)
         self.maia_insights.outcome_bar.set_outcome(self.maia.outcomes.get(str(rating)) if self.analysis_mode and self.config.get("maia_enabled", True) else None)
         self.maia_insights.set_data(policies, self.game.board, rating, self._appearance_config())
@@ -2639,6 +2639,11 @@ class MainWindow(QMainWindow):
             self._sync_docked_visibility()
         else:
             self.maia_insights.setVisible(self.analysis_mode)
+
+    def _set_candidate_maia(self, policy, rating):
+        enabled = self.analysis_mode and self.config.get("maia_enabled", True)
+        self.candidates.set_maia(policy, rating, enabled)
+        self.checkpoint_history.panel.set_maia(policy, rating, enabled)
 
     def _sync_blunder(self):
         if not hasattr(self, "maia"):
@@ -4107,6 +4112,7 @@ class MainWindow(QMainWindow):
         self.eval_bar.setVisible(self.board_view.overlays)
         self._render_move_history()
         self.candidates.recolor(light)
+        self.checkpoint_history.panel.recolor(light)
         for view in {self.pv_label, *(widgets[2] for widgets in self.candidates.rows.values())}:
             view.set_moves(view._items, view._current, light=light)
         self.board_view.update()
@@ -4694,8 +4700,7 @@ class MainWindow(QMainWindow):
             self._clear_analysis_output()
             if defer_secondary:
                 rating = self.config.get("maia_rating", 1800)
-                self.candidates.set_maia(self.maia.policies.get(str(rating), {}), rating,
-                                         self.config.get("maia_enabled", True))
+                self._set_candidate_maia(self.maia.policies.get(str(rating), {}), rating)
             self.analysis_scope = ""
             self.config["searchmoves"] = []
             self.tablebase_label.setText(

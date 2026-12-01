@@ -93,6 +93,38 @@ class CheckpointTests(unittest.TestCase):
                 window.deleteLater()
                 self.app.processEvents()
 
+    def test_window_updates_maia_badges_for_selected_checkpoint(self):
+        from nocturne.gui.window import MainWindow
+        with tempfile.TemporaryDirectory() as folder:
+            window = MainWindow(Path(folder))
+            try:
+                window.analysis_mode = True
+                window.config.update(maia_enabled=True, maia_rating=2200)
+                window.analysis_history_toggle.setChecked(True)
+                history = window.checkpoint_history
+                history.observe(1, {1: line('e2e4'), 2: line('d2d4', 2)}, 4_000_000)
+                history.observe(1, {1: line('d2d4'), 2: line('e2e4', 2)}, 8_000_000)
+                policies = {'2200': {'e2e4': .75, 'd2d4': .25},
+                            '2600': {'e2e4': .62, 'd2d4': .38}}
+                window.maia.changed.emit(policies)
+                history.select(4_000_000)
+                labels = history.panel.maia_labels
+                self.assertEqual([labels[i].text() for i in (1, 2)], ['75.0%', '25.0%'])
+                self.assertFalse(labels[1].isHidden())
+                history.mode.setCurrentIndex(1)
+                labels = history.panel.maia_labels
+                self.assertEqual(labels[1].text(), '25.0%')
+                window.config['maia_rating'] = 2600
+                window.maia.changed.emit(policies)
+                self.assertEqual(labels[1].text(), '38.0%')
+                window.config['maia_enabled'] = False
+                window.maia.changed.emit(policies)
+                self.assertTrue(labels[1].isHidden())
+            finally:
+                window.close()
+                window.deleteLater()
+                self.app.processEvents()
+
     def test_history_controls_do_not_overlap_maia_heading(self):
         from nocturne.gui.window import MainWindow
         with tempfile.TemporaryDirectory() as folder:
