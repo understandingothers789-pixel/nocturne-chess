@@ -190,6 +190,27 @@ class RulesTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 read_pgn(invalid)
 
+    def test_annotated_website_copy_round_trips(self):
+        from pathlib import Path
+
+        text = (Path(__file__).parent / "fixtures/carlsen-bluebaum-web.txt").read_text(encoding="utf-8")
+        parsed = read_pgn(text)
+        self.assertEqual(len(parsed.moves), 45)
+        self.assertEqual(len(parsed.edges), 116)
+        self.assertEqual(parsed.headers["White"], "Carlsen, Magnus")
+        self.assertEqual(parsed.headers["BlackElo"], "3176")
+        self.assertEqual(parsed.headers["Date"], "2025.12.16")
+        self.assertEqual(parsed.result, "1-0")
+        exported = write_pgn(parsed)
+        for comment in ("Knowing offbeat aggressive openings", "Play for the initiative",
+                        "Forcing moves reduce the risk", "To take is a mistake",
+                        "FF moves", "Offense is the best defense", "White wins due to"):
+            self.assertIn(comment, exported)
+        self.assertIn("Nxd6+ Qxd6 12. Bxe5", exported)
+        restored = read_pgn(exported)
+        self.assertEqual(restored.edges, parsed.edges)
+        self.assertEqual(restored.annotations, parsed.annotations)
+
     def test_pgn_clock_annotations_are_parsed_and_round_trip(self):
         self.assertEqual(pgn_clock("[%clk 0:04:59.3]"), (299.3, "0:04:59.3"))
         self.assertEqual(pgn_clock("[%clk 12:03:04]"), (43384.0, "12:03:04"))

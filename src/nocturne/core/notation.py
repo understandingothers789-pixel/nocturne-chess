@@ -186,6 +186,10 @@ def read_pgns(text):
 
     if len(text) > 4_000_000:
         raise ValueError("PGN exceeds the 4 MB import limit")
+    if "**" in text:
+        from .web_score import recover_web_score
+
+        text = recover_web_score(text) or text
     _validate_structure(text)
     text = text.lstrip("\ufeff")
     stream = io.StringIO(text)
