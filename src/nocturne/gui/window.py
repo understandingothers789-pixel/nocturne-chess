@@ -52,7 +52,7 @@ from PySide6.QtWidgets import (
     QToolTip,
 )
 
-from .. import __version__
+from .. import APP_NAME, __version__
 from ..maia import RATINGS as MAIA_RATINGS
 from ..maia.controller import MaiaController, ready_gpu_runtime
 from shiboken6 import isValid
@@ -96,7 +96,7 @@ from .study_tabs import StudyTabBar
 from .hover_preview import HoverPreview, MiniBoard
 from .wheel import WheelSteps
 from .workspace import DockWorkspace
-from .theme import ASSETS, palette, stylesheet
+from .theme import APP_ICON, palette, stylesheet
 from .widgets import AnalysisHeader, EngineLineHeading, EvaluationBar, EvaluationGraph
 
 
@@ -123,8 +123,8 @@ class MainWindow(QMainWindow):
         self._last_save_at = None
         self._gpu_hardware_detected = False
         self._gpu_hash_default_profiles = set()
-        self.setWindowTitle(f"Nocturne Chess · {__version__}")
-        self.setWindowIcon(QIcon(str(ASSETS / "icon.svg")))
+        self.setWindowTitle(f"{APP_NAME} · {__version__}")
+        self.setWindowIcon(QIcon(str(APP_ICON)))
         self.resize(1340, 920)
         self.setMinimumSize(1024, 660)
         self.setAcceptDrops(True)
@@ -296,12 +296,12 @@ class MainWindow(QMainWindow):
         nav.setContentsMargins(15, 25, 15, 20)
         nav.setSpacing(8)
         logo = QLabel()
-        logo.setPixmap(QIcon(str(ASSETS / "icon.svg")).pixmap(45, 45))
+        logo.setPixmap(self.windowIcon().pixmap(45, 45))
         nav.addWidget(logo)
-        brand = label("NOCTURNE")
+        brand = label("CHESS POTTER")
         brand.setStyleSheet("font-size: 15px; font-weight: 700; letter-spacing: 1.7px;")
         nav.addWidget(brand)
-        nav.addWidget(label("C H E S S  S T U D I O", "eyebrow"))
+        nav.addWidget(label("A N A L Y S I S", "eyebrow"))
         nav.addSpacing(35)
         self.play_nav = button("◈   Play", lambda: self._workspace(False), "nav")
         self.analysis_nav = button("⌁   Analysis", lambda: self._workspace(True), "nav")
@@ -798,7 +798,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(content, 1)
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().messageChanged.connect(self._sync_status_space)
-        self.statusBar().showMessage("Ready · Nocturne Chess · Offline by design")
+        self.statusBar().showMessage(f"Ready · {APP_NAME} · Offline by design")
 
     def _sync_status_space(self, message=None):
         message = self.statusBar().currentMessage() if message is None else message
@@ -938,7 +938,7 @@ class MainWindow(QMainWindow):
         lichess_cutoff = ("Stockfish only. The top arrow is pale blue. Gray alternatives thin as Lichess's estimated "
                           "winning-chance loss grows and are hidden at 20 percentage points or more.")
         choices = (
-            ("classic", "Nocturne Classic", "Shows every available Stockfish MultiPV line with no evaluation cutoff. "
+            ("classic", "Chess Potter Classic", "Shows every available Stockfish MultiPV line with no evaluation cutoff. "
              "Stockfish circles show pawn evaluations from White’s perspective. "
              "Numbered rods show Leela ranks when available, or Maia ranks for moves above 10% predicted popularity. "
              "Saved continuation arrows follow the separate Display setting."),
@@ -1153,7 +1153,7 @@ class MainWindow(QMainWindow):
         database.aboutToShow.connect(lambda: self._set_lichess_token_warning(True))
         self._set_lichess_token_warning(True)
         add(database, "Create a Lichess access token…", lambda: QDesktopServices.openUrl(
-            QUrl("https://lichess.org/account/oauth/token/create?description=Nocturne%20database%20explorer")))
+            QUrl("https://lichess.org/account/oauth/token/create?description=Chess%20Potter%20database%20explorer")))
         self.clear_lichess_token_action = add(database, "Clear saved access token", self._clear_lichess_token)
         database.addSeparator()
         add(database, "Refresh database results", self.explorer.refresh)
@@ -2756,7 +2756,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(background)
         precise = QCheckBox("Use one engine thread for finer checkpoints (this session)")
         precise.setChecked(self.config.get("checkpoint_precise", False))
-        precise.setToolTip("Use one Stockfish thread on the next search. A slower search gives the engine more time to report distinct variations near 1M, 2M, 4M and later checkpoints. Capture uses reported output and may miss milestones between updates. This reduces analysis speed. Closing Nocturne or choosing a setting in Engine → Threads turns this mode off.")
+        precise.setToolTip("Use one Stockfish thread on the next search. A slower search gives the engine more time to report distinct variations near 1M, 2M, 4M and later checkpoints. Capture uses reported output and may miss milestones between updates. This reduces analysis speed. Closing Chess Potter or choosing a setting in Engine → Threads turns this mode off.")
         layout.addWidget(precise)
         form = QFormLayout()
         minimum, maximum = QSpinBox(), QSpinBox()
@@ -4395,7 +4395,7 @@ class MainWindow(QMainWindow):
             "from best to worst. Lichess · evaluation and Nibbler show Stockfish evaluations. "
             "Nibbler · MultiPV shows the rank of every available line. In pair layouts, Stockfish shows its "
             "evaluation and Maia and Leela show their ranks. A two-color arrow shows agreement.</p>"
-            "<h3>→ Stockfish arrows in Nocturne Classic</h3>"
+            "<h3>→ Stockfish arrows in Chess Potter Classic</h3>"
             "<p>Blue is the top engine recommendation and gray arrows are other candidates. "
             "Stockfish circles show a signed evaluation from White’s perspective, such as +2.63, "
             "-0.04, or -M4 for Black to mate in four. Extreme scores show 9.99+ or -9.99-. "

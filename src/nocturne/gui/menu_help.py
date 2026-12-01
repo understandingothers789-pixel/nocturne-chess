@@ -71,7 +71,7 @@ HELP = {
     'Save analysis snapshots at node milestones': 'Keep engine results at configured node milestones for later comparison.',
     'Compare saved analysis snapshots': 'Compare engine results previously captured at different search sizes.',
     'Show raw PGN data': 'Display the text representation of the current game in a separate tab.',
-    'Quit': 'Close Nocturne.',
+    'Quit': 'Close Chess Potter Analysis.',
     'Root': 'Go to the starting position of this game.',
     'End': 'Go to the last move of the current line.',
     'Backward': 'Go back one move.',
@@ -126,7 +126,7 @@ HELP = {
 HELP.update({
     'MultiPV': 'Choose how many candidate moves the engine searches at once. Each has its own evaluation and continuation. More lines can reduce the depth reached in the same time.',
     'Threads': 'Choose the number of CPU search threads. More threads use more processor capacity; leaving some free can keep other apps responsive.',
-    'Hash': 'Set the maximum RAM used for the engine’s position cache. Nocturne can start with less when memory is busy and grow it on later searches.',
+    'Hash': 'Set the maximum RAM used for the engine’s position cache. Chess Potter can start with less when memory is busy and grow it on later searches.',
     'Stockfish CPU budget': 'Limit the selected engine’s CPU use on Windows. Lower percentages leave more processor time for other applications and may slow analysis.',
     'Active engine': 'Select which saved UCI engine profile is used for analysis and engine play.',
     'Analysis limits': 'Choose whether analysis runs continuously, stops at a node count, or uses time and depth limits.',
@@ -172,7 +172,7 @@ def menu_help(action, menu):
     title = menu.title().replace('&', '')
     context = title.split(' · ')[0]
     if 'Choose' in label and 'engine' in label.lower():
-        return 'Choose and detect a UCI engine first so Nocturne can discover its supported search settings.'
+        return 'Choose and detect a UCI engine first so Chess Potter can discover its supported search settings.'
     if context.startswith('MultiPV'):
         return ('Enter a custom number of candidate lines to search.' if label == 'Custom' else
                 f'Search {label} candidate lines at once. More lines spread the search effort across more moves.')

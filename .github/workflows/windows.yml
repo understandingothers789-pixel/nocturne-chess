@@ -41,17 +41,17 @@ jobs:
       - name: Check release executable and report Authenticode status
         shell: pwsh
         run: |
-          Get-AuthenticodeSignature dist/Nocturne/NocturneChess.exe | Select-Object Status, StatusMessage
-          $application = Start-Process -FilePath (Resolve-Path dist/Nocturne/NocturneChess.exe) -ArgumentList "--smoke-test" -Wait -PassThru
-          if ($application.ExitCode -ne 0) { throw "Nocturne Chess startup check failed" }
+          Get-AuthenticodeSignature dist/ChessPotterAnalysis/ChessPotterAnalysis.exe | Select-Object Status, StatusMessage
+          $application = Start-Process -FilePath (Resolve-Path dist/ChessPotterAnalysis/ChessPotterAnalysis.exe) -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($application.ExitCode -ne 0) { throw "Chess Potter Analysis startup check failed" }
       - name: Upload unsigned Windows test build
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: NocturneChess-${{ steps.version.outputs.version }}-Windows-x64-unsigned
+          name: ChessPotterAnalysis-${{ steps.version.outputs.version }}-Windows-x64-unsigned
           path: |
-            dist/Nocturne/
-            dist/Nocturne-${{ steps.version.outputs.version }}-source.zip
+            dist/ChessPotterAnalysis/
+            dist/ChessPotterAnalysis-${{ steps.version.outputs.version }}-source.zip
           if-no-files-found: error
           retention-days: 30
       - name: Live Masters, Lichess player and ChessDB API check

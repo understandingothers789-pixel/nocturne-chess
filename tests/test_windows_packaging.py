@@ -30,7 +30,7 @@ class WindowsPackagingTests(unittest.TestCase):
             directory = self.dist / name
             directory.mkdir()
             (directory / executable).write_bytes(b"test fixture; not a real executable")
-        (self.dist / "Nocturne" / "runtime.dll").write_bytes(b"native library fixture")
+        (self.dist / "ChessPotterAnalysis" / "runtime.dll").write_bytes(b"native library fixture")
 
     def test_failed_signature_does_not_create_a_release(self):
         error = subprocess.CalledProcessError(1, "signtool")
@@ -41,7 +41,7 @@ class WindowsPackagingTests(unittest.TestCase):
 
     def test_script_launchers_are_rejected_before_native_verification(self):
         for suffix in (".BAT", ".cmd", ".ps1", ".vbs"):
-            launcher = self.dist / "Nocturne" / ("launcher" + suffix)
+            launcher = self.dist / "ChessPotterAnalysis" / ("launcher" + suffix)
             launcher.write_text("test fixture")
             with self.subTest(suffix=suffix), patch.object(build_windows, "run") as run:
                 with self.assertRaisesRegex(build_windows.BuildError, "excluded"):
@@ -53,7 +53,7 @@ class WindowsPackagingTests(unittest.TestCase):
         with patch.object(build_windows, "run") as run, patch.object(build_windows, "smoke_test") as smoke:
             output = build_windows.package_signed(self.dist, "0.3.0", "signtool.exe")
         checked = {call.args[0][-1].name for call in run.call_args_list}
-        self.assertEqual(checked, {"NocturneChess.exe", "runtime.dll"})
+        self.assertEqual(checked, {"ChessPotterAnalysis.exe", "runtime.dll"})
         self.assertTrue(all(call.args[0][1:5] == ["verify", "/pa", "/all", "/v"] for call in run.call_args_list))
         self.assertTrue(all("/tw" in call.args[0] for call in run.call_args_list))
         smoke.assert_called_once_with(self.dist)
@@ -68,6 +68,6 @@ class WindowsPackagingTests(unittest.TestCase):
         self.assertEqual(list(self.dist.glob("*.zip")), [])
 
     def test_missing_entry_point_prevents_release(self):
-        (self.dist / "Nocturne" / "NocturneChess.exe").unlink()
+        (self.dist / "ChessPotterAnalysis" / "ChessPotterAnalysis.exe").unlink()
         with self.assertRaisesRegex(build_windows.BuildError, "Missing application executable"):
             build_windows.verify_release_files(self.dist, "signtool.exe")

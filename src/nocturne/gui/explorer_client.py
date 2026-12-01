@@ -86,7 +86,7 @@ class ExplorerClient(QObject):
     def _request(self, url, accept, lichess_explorer):
         request = QNetworkRequest(QUrl(url))
         request.setRawHeader(b"Accept", accept)
-        request.setRawHeader(b"User-Agent", f"NocturneChess/{__version__} (database explorer)".encode())
+        request.setRawHeader(b"User-Agent", f"ChessPotterAnalysis/{__version__} (database explorer)".encode())
         official_lichess = (lichess_explorer and request.url().scheme() == "https"
                             and request.url().host() == "explorer.lichess.org" and request.url().port(443) == 443)
         if official_lichess and self._lichess_token:

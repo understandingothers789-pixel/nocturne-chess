@@ -25,11 +25,11 @@ gui = Analysis(
 )
 gui_pyz = PYZ(gui.pure)
 gui_exe = EXE(
-    gui_pyz, gui.scripts, [], exclude_binaries=True, name='NocturneChess' if on_windows else 'Nocturne',
+    gui_pyz, gui.scripts, [], exclude_binaries=True, name='ChessPotterAnalysis',
     debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
     console=False, disable_windowed_traceback=False,
     icon=str(root / 'src/nocturne/assets/icon.ico') if on_windows else None,
     version=str(root / 'scripts/windows-version.txt') if on_windows else None,
 )
-COLLECT(gui_exe, gui.binaries, gui.datas, strip=False, upx=False, name='Nocturne')
+COLLECT(gui_exe, gui.binaries, gui.datas, strip=False, upx=False, name='ChessPotterAnalysis')
 

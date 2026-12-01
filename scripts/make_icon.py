@@ -1,4 +1,4 @@
-"""Render our original SVG to a multi-resolution Windows ICO, using Qt only."""
+"""Render the application artwork to a multi-resolution Windows ICO."""
 
 from pathlib import Path
 import struct
@@ -12,18 +12,25 @@ from PySide6.QtWidgets import QApplication
 def main():
     app = QApplication.instance() or QApplication([])
     assets = Path(__file__).resolve().parents[1] / "src" / "nocturne" / "assets"
-    renderer = QSvgRenderer(str(assets / "icon.svg"))
-    if not renderer.isValid():
+    artwork_path = assets / "chess-potter.png"
+    artwork = QImage(str(artwork_path)) if artwork_path.is_file() else None
+    if artwork is not None and (artwork.isNull() or artwork.width() != artwork.height()):
+        raise RuntimeError("Chess Potter artwork must be a valid square PNG")
+    renderer = QSvgRenderer(str(assets / "icon.svg")) if artwork is None else None
+    if renderer is not None and not renderer.isValid():
         raise RuntimeError("Application icon is not a valid SVG")
     sizes = (16, 24, 32, 48, 64, 128, 256)
     images = []
     for size in sizes:
-        image = QImage(size, size, QImage.Format.Format_ARGB32)
-        image.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(image)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        renderer.render(painter, QRectF(0, 0, size, size))
-        painter.end()
+        if artwork is not None:
+            image = artwork.scaled(size, size, mode=Qt.TransformationMode.SmoothTransformation)
+        else:
+            image = QImage(size, size, QImage.Format.Format_ARGB32)
+            image.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(image)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            renderer.render(painter, QRectF(0, 0, size, size))
+            painter.end()
         data = QByteArray()
         buffer = QBuffer(data)
         buffer.open(QIODevice.OpenModeFlag.WriteOnly)

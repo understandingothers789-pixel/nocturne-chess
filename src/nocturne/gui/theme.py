@@ -6,6 +6,9 @@ from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QMenu, QProxyStyle, QStyle
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
+APP_ICON = ASSETS / "chess-potter.png"
+if not APP_ICON.is_file():
+    APP_ICON = ASSETS / "icon.svg"
 BOARD_THEMES = {
     "Classic": ("#f0d9b5", "#b58863"),
     "Grey": ("#dedede", "#929292"),

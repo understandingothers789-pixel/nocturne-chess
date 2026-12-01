@@ -10,7 +10,7 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-APPLICATIONS = {"Nocturne": "NocturneChess.exe"}
+APPLICATIONS = {"ChessPotterAnalysis": "ChessPotterAnalysis.exe"}
 NATIVE_SUFFIXES = frozenset((".exe", ".dll", ".pyd"))
 LAUNCHER_SUFFIXES = frozenset(
     (".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".wsf", ".wsh", ".hta", ".scr", ".com")
@@ -26,12 +26,12 @@ def run(arguments, **kwargs):
 
 
 def smoke_test(dist: Path):
-    run([dist / "Nocturne" / APPLICATIONS["Nocturne"], "--smoke-test"], timeout=90)
+    run([dist / "ChessPotterAnalysis" / APPLICATIONS["ChessPotterAnalysis"], "--smoke-test"], timeout=90)
     fixture = ROOT / "tests" / "fixtures" / "uci_simulator.py"
     if fixture.is_file():
         run(
             [
-                dist / "Nocturne" / APPLICATIONS["Nocturne"],
+                dist / "ChessPotterAnalysis" / APPLICATIONS["ChessPotterAnalysis"],
                 "--smoke-test",
                 "--smoke-engine",
                 (ROOT / ".venv-build" / "Scripts" / "python.exe")
@@ -62,16 +62,16 @@ def build_only(skip_tests=False):
     run([python, "scripts/prepare_maia.py"])
     run([python, "scripts/check_maia_model.py", ROOT / "models/maia3-79m.pt"])
     run([python, "-m", "PyInstaller", "--noconfirm", "--clean", "Maia.spec"])
-    shutil.move(str(ROOT / "dist/Maia"), str(ROOT / "dist/Nocturne/Maia"))
-    shutil.copy2(ROOT / "models/maia3-79m.pt", ROOT / "dist/Nocturne/Maia/maia3-79m.pt")
-    run([python, "scripts/check_maia_model.py", ROOT / "dist/Nocturne/Maia/maia3-79m.pt",
-         ROOT / "dist/Nocturne/Maia/NocturneMaia.exe"])
-    gpu_source = ROOT / "dist/Nocturne/Maia/gpu-source/nocturne"
+    shutil.move(str(ROOT / "dist/Maia"), str(ROOT / "dist/ChessPotterAnalysis/Maia"))
+    shutil.copy2(ROOT / "models/maia3-79m.pt", ROOT / "dist/ChessPotterAnalysis/Maia/maia3-79m.pt")
+    run([python, "scripts/check_maia_model.py", ROOT / "dist/ChessPotterAnalysis/Maia/maia3-79m.pt",
+         ROOT / "dist/ChessPotterAnalysis/Maia/NocturneMaia.exe"])
+    gpu_source = ROOT / "dist/ChessPotterAnalysis/Maia/gpu-source/nocturne"
     gpu_source.mkdir(parents=True, exist_ok=True)
     (gpu_source / "__init__.py").write_text("", encoding="utf-8")
     shutil.copytree(ROOT / "src/nocturne/maia", gpu_source / "maia",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    shutil.copy2(ROOT / "scripts/install_maia_gpu.py", ROOT / "dist/Nocturne/Maia/install_maia_gpu.py")
+    shutil.copy2(ROOT / "scripts/install_maia_gpu.py", ROOT / "dist/ChessPotterAnalysis/Maia/install_maia_gpu.py")
     smoke_test(ROOT / "dist")
     run([python, "scripts/package_source.py"])
     print("Local validation build completed. A signed release archive requires --package-signed.")
@@ -117,7 +117,7 @@ def verify_release_files(dist: Path, signtool: str) -> list[Path]:
 def package_signed(dist: Path, version: str, signtool: str) -> Path:
     files = verify_release_files(dist, signtool)
     smoke_test(dist)
-    output = dist / f"Nocturne-{version}-win64-signed.zip"
+    output = dist / f"ChessPotterAnalysis-{version}-win64-signed.zip"
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(dir=dist, suffix=".zip", delete=False) as stream:

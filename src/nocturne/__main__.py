@@ -12,17 +12,21 @@ def main():
         from PySide6.QtWidgets import QApplication
     except ImportError:
         raise SystemExit("PySide6 is required for the desktop app. Install with: python -m pip install -e .")
+    from . import APP_NAME
     from .gui.window import MainWindow
     from .gui.theme import install_menu_stripes
 
     app = QApplication(sys.argv)
     app.setApplicationName("Nocturne Chess")
     app.setOrganizationName("Nocturne")
+    # Qt uses the original application and organization names for saved data.
+    app.setApplicationDisplayName(APP_NAME)
     app.setStyle("Fusion")
     install_menu_stripes(app)
     smoke = "--smoke-test" in sys.argv
     temporary = tempfile.TemporaryDirectory() if smoke else None
     window = MainWindow(Path(temporary.name) if temporary else None)
+    app.setWindowIcon(window.windowIcon())
     window.show()
     if smoke:
         from PySide6.QtCore import QTimer

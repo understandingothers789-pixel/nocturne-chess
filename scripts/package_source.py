@@ -12,7 +12,7 @@ LAUNCHER_SUFFIXES = frozenset(
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    output = root / "dist" / f"Nocturne-{__version__}-source.zip"
+    output = root / "dist" / f"ChessPotterAnalysis-{__version__}-source.zip"
     output.parent.mkdir(parents=True, exist_ok=True)
     files = []
     for name in (
@@ -49,7 +49,7 @@ def main():
         )
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path in sorted(files):
-            archive.write(path, f"Nocturne-{__version__}/" + path.relative_to(root).as_posix())
+            archive.write(path, f"ChessPotterAnalysis-{__version__}/" + path.relative_to(root).as_posix())
         # Offer the GPL rules dependency's corresponding Python source alongside ours.
         import chess
 
@@ -57,7 +57,7 @@ def main():
         for path in sorted(dependency.rglob("*.py")):
             archive.write(
                 path,
-                f"Nocturne-{__version__}/dependencies/python-chess/chess/"
+                f"ChessPotterAnalysis-{__version__}/dependencies/python-chess/chess/"
                 + path.relative_to(dependency).as_posix(),
             )
     print(f"Created {output} ({output.stat().st_size:,} bytes)")
