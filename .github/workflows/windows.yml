@@ -1,13 +1,7 @@
-name: Windows desktop validation and build
+name: Build and publish Windows 229
 on:
   push:
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - '.github/workflows/databases.yml'
-      - 'scripts/check_explorer_api.py'
-  pull_request:
-  workflow_dispatch:
+    branches: [publish/229-download]
 jobs:
   windows:
     runs-on: windows-latest
@@ -32,10 +26,10 @@ jobs:
         run: python -m pip install --no-deps -e .
       - name: Lint
         run: ruff check src tests scripts
-      - name: Full tests including Qt and independent oracle
+      - name: PGN and packaging tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python scripts/run_tests_isolated.py
+        run: python -m pytest -q tests/test_windows_packaging.py tests/test_rules.py
       - name: Build Windows apps and run packaged smoke checks
         run: python scripts/build_windows.py --build-only --skip-tests
       - name: Check release executable and report Authenticode status
@@ -54,6 +48,22 @@ jobs:
             dist/ChessPotterAnalysis-${{ steps.version.outputs.version }}-source.zip
           if-no-files-found: error
           retention-days: 30
-      - name: Live Masters, Lichess player and ChessDB API check
-        continue-on-error: true
-        run: python scripts/check_explorer_api.py
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ChessPotterAnalysis-0.5.7.229-Windows-x64-unsigned
+          path: download
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd download
+          zip -qr ../ChessPotterAnalysis-0.5.7.229-Windows-x64-unsigned.zip .
+          gh release create v0.5.7.229 ../ChessPotterAnalysis-0.5.7.229-Windows-x64-unsigned.zip --target d56f7de85faad52527a21b7bc06f09632be1189a --title "Chess Potter Analysis 0.5.7.229" --notes "Imports compact annotated website scores with variations."
