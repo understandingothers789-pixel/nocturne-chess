@@ -23,6 +23,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Chess Potter Analysis 0.5.7.231 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.231/ChessPotterAnalysis-0.5.7.231-Windows-x64-unsigned.zip?download=1).** Shows Maia move percentages at saved analysis checkpoints and updates the app icon. Windows analysis history tests and packaged startup checks passed.
+
 **[Download Chess Potter Analysis 0.5.7.230 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.230/ChessPotterAnalysis-0.5.7.230-Windows-x64-unsigned.zip?download=1).** Uses available memory up to the configured engine hash limit. Focused resource tests and packaged startup checks passed.
 
 **[Download Chess Potter Analysis 0.5.7.229 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.229/ChessPotterAnalysis-0.5.7.229-Windows-x64-unsigned.zip?download=1).** Imports compact annotated website scores with game details, comments, and variations. Windows PGN tests and packaged startup checks passed.
