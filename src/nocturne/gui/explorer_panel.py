@@ -269,13 +269,14 @@ class OpeningExplorer(QWidget):
 
     @staticmethod
     def _lichess_pgn_url(pgn, color, ply):
-        # The Lichess analysis route replaces underscores with spaces and caps the PGN path.
+        # Lichess rejects long request targets before its PGN route is reached.
         if "_" in pgn:
             return None
         encoded = quote(pgn, safe="()/=*$").replace("%20", "_")
-        if len(encoded) > 5000:
+        url = f"https://lichess.org/analysis/pgn/{encoded}{color}#{ply}"
+        if len(url.encode("ascii")) > 1950:
             return None
-        return QUrl.fromEncoded(f"https://lichess.org/analysis/pgn/{encoded}{color}#{ply}".encode("ascii"))
+        return QUrl.fromEncoded(url.encode("ascii"))
 
     def _open_lichess(self):
         if not self.query or self.query.source not in ("masters", "lichess"):
@@ -300,7 +301,8 @@ class OpeningExplorer(QWidget):
                 compact = PgnGame(headers, game.initial_fen, result=pgn.rsplit(None, 1)[-1],
                                   edges=ordered_edges(game.nodes))
                 url = self._lichess_pgn_url(write_pgn(compact), color, ply)
-                notice = "Opened the full move tree on Lichess without annotations."
+                notice = "Opened the full move tree on Lichess without annotations. The full PGN was copied."
+                paste_pgn = pgn
             if url is None:
                 compact.edges = []
                 compact.moves = [game.nodes[node].move for node in mainline(game.nodes)[1:]]
@@ -314,6 +316,7 @@ class OpeningExplorer(QWidget):
                 fen = board.fen().replace(" ", "_")
                 url = QUrl(f"https://lichess.org/analysis/standard/{fen}{color}")
                 notice = "The game is too long for a link. Its full PGN was copied."
+                paste_pgn = pgn
         elif linked_game:
             url = lichess_game_url(self.query, self.lichess_game_id, self.flipped, source=self.lichess_game_source)
         else:

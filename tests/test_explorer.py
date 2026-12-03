@@ -569,6 +569,12 @@ class CachedGuiTests(unittest.TestCase):
                     self.assertEqual(Game.from_pgn(url.path().removeprefix("/analysis/pgn/").replace("_", " ")).sans,
                                      ["d4", "d5"])
                     self.assertEqual(game.nodes[game.nodes[0].children[0]].san, "e4")
+                    game.nodes[0].comment = "A" * 2400
+                    explorer.lichess_button.click()
+                    url = open_url.call_args.args[0]
+                    self.assertLessEqual(len(bytes(url.toEncoded())), 1950)
+                    self.assertIn("without annotations", explorer.status_label.text())
+                    self.assertIn("A" * 2400, QApplication.clipboard().text())
                     game.nodes[0].comment = "A" * 6000
                     explorer.lichess_button.click()
                     url = open_url.call_args.args[0]
