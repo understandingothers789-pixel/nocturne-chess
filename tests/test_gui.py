@@ -2252,6 +2252,21 @@ class GuiTests(unittest.TestCase):
         self.window._refresh()
         self.assertEqual(editor.toPlainText(), "F1. e4 e5 2. Nf3 Nc6 *")
 
+    def test_blank_pgn_does_not_create_a_study(self):
+        game = self.window.game
+        original_tabs = set(self.window._study_games)
+        blank_pgn = '[Event "?"]\n[Site "?"]\n[Result "*"]\n\n*'
+        for text in ("", "   \n ", "*", blank_pgn):
+            with self.subTest(text=text), patch.object(self.window, "_error") as error:
+                self.assertFalse(self.window._import_text(text))
+                error.assert_called_once()
+                self.assertIs(self.window.game, game)
+                self.assertEqual(set(self.window._study_games), original_tabs)
+        fen_pgn = '[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/8/4K3 w - - 0 1"]\n\n*'
+        with patch.object(self.window, "_schedule_engine"):
+            self.assertTrue(self.window._import_text(fen_pgn))
+        self.assertEqual(self.window.game.board.fen().split()[0], "4k3/8/8/8/8/8/8/4K3")
+
     def test_bad_pgn_preserves_current_game_and_editor(self):
         game = self.window.game
         self.window.pgn_editor.setPlainText("1. e4 e5 2. Ke3")

@@ -5287,7 +5287,10 @@ class MainWindow(QMainWindow):
             else:
                 from ..core.notation import read_pgns, write_pgn
 
-                games = [Game.from_pgn(write_pgn(parsed)) for parsed in read_pgns(text)]
+                parsed_games = read_pgns(text)
+                if any(not game.edges and "FEN" not in game.headers for game in parsed_games):
+                    raise ValueError("The PGN has no moves. Paste a game or a FEN position to import.")
+                games = [Game.from_pgn(write_pgn(parsed)) for parsed in parsed_games]
         except ValueError as exc:
             self._error("Cannot import", str(exc))
             return False
