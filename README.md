@@ -23,6 +23,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Chess Potter Analysis 0.5.7.236 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.236/ChessPotterAnalysis-0.5.7.236-Windows-x64-unsigned.zip?download=1).** Shortens the Stockfish handoff when stepping forward, keeps cached analysis available, and labels a carried continuation while fresh results are pending. Focused Windows tests and packaged startup checks passed.
+
 **[Download Chess Potter Analysis 0.5.7.235 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.235/ChessPotterAnalysis-0.5.7.235-Windows-x64-unsigned.zip?download=1).** Updates the board guide and revises tooltips for arrow layouts, analysis history, move previews, engine settings and other controls. Focused Windows tests and packaged startup checks passed.
 
 **[Download Chess Potter Analysis 0.5.7.234 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.234/ChessPotterAnalysis-0.5.7.234-Windows-x64-unsigned.zip?download=1).** Adds visible left and right arrows and tooltips to the tab scrolling buttons. Windows tests and packaged startup checks passed.
