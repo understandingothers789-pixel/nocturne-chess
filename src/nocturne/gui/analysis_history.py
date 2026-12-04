@@ -1,6 +1,5 @@
 """Optional interactive node checkpoints and bounded, cancellable tactic scans."""
 from copy import deepcopy
-import re
 from collections import OrderedDict
 
 import chess
@@ -12,147 +11,8 @@ from .moves import MoveText
 from .widgets import ElidedLabel
 from ..snapshots import node_label
 from ..tactic_studies import material_studies
+from ..tactics import tactic_patterns
 from ..engine.uci_types import score_label
-
-
-def exchange_description(white_lost, black_lost):
-    """Cancel matching material, treating bishops and knights as minor pieces."""
-    kinds = ('pawn', 'minor piece', 'rook', 'queen')
-    left, right = dict(white_lost), dict(black_lost)
-    for kind in kinds:
-        common = min(left.get(kind, 0), right.get(kind, 0))
-        left[kind] = left.get(kind, 0) - common
-        right[kind] = right.get(kind, 0) - common
-    if not any(left.values()) or not any(right.values()):
-        return None
-    if not any(left[k] or right[k] for k in kinds[1:]):
-        return None
-
-    def describe(items):
-        return ' + '.join(f'{n} {kind}' + ('s' if n != 1 else '')
-                          for kind in reversed(kinds) if (n := items.get(kind, 0)))
-    return f'White gives {describe(left)} for {describe(right)}'
-
-
-def material_imbalances(fen, pv, plies=12, min_ply=4):
-    """Group capture sequences; report material trades, not their soundness."""
-    board = chess.Board(fen)
-    lost = {chess.WHITE: {}, chess.BLACK: {}}
-    start = end = quiet = 0
-    results = []
-
-    def finish():
-        if start >= min_ply:
-            description = exchange_description(lost[chess.WHITE], lost[chess.BLACK])
-            if description:
-                results.append((end, f'Material imbalance · {description} · plies {start}–{end} (PV only)'))
-        lost[chess.WHITE].clear()
-        lost[chess.BLACK].clear()
-
-    for ply, text in enumerate(pv[:plies], 1):
-        move = board.parse_uci(text)
-        victim = board.piece_at(move.to_square)
-        if board.is_en_passant(move):
-            victim = chess.Piece(chess.PAWN, not board.turn)
-        if victim:
-            if not start:
-                start = ply
-            kind = ('minor piece' if victim.piece_type in (chess.KNIGHT, chess.BISHOP)
-                    else chess.piece_name(victim.piece_type))
-            items = lost[victim.color]
-            items[kind] = items.get(kind, 0) + 1
-            end, quiet = ply, 0
-        else:
-            quiet += 1
-        board.push(move)
-        if start and quiet >= 2:
-            finish()
-            start = 0
-        # Promotions change material independently of captures; don't confuse
-        # that gain with compensation for a sacrificed piece.
-        if move.promotion:
-            lost[chess.WHITE].clear()
-            lost[chess.BLACK].clear()
-            start = 0
-    if start:
-        finish()
-    return results
-
-
-def tactic_patterns(fen, pv, plies=12, min_ply=4, *, material_hints=True):
-    """Conservative pattern hints, not engine proof of a sound combination."""
-    board = chess.Board(fen)
-    values = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3,
-              chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
-    found = material_imbalances(fen, pv, plies, min_ply) if material_hints else []
-    for ply, uci in enumerate(pv[:plies], 1):
-        move = board.parse_uci(uci)
-        color = board.turn
-        piece = board.piece_at(move.from_square)
-        san = board.san(move)
-        old_pins = {s for s in chess.SQUARES if board.color_at(s) == (not color)
-                    and board.is_pinned(not color, s)}
-        old_attacks = {(s, t) for s in chess.SQUARES if board.color_at(s) == color
-                       and s != move.from_square for t in board.attacks(s)
-                       if board.color_at(t) == (not color)}
-        board.push(move)
-        prefix = f'{"White" if color else "Black"} plays {san} · ply {ply}'
-        if board.is_checkmate():
-            found.append((ply, f'Mate on this line · {prefix}'))
-        targets = [s for s in board.attacks(move.to_square)
-                   if board.piece_at(s) and board.color_at(s) != color
-                   and values[board.piece_type_at(s)] > values[piece.piece_type]]
-        if len(targets) >= 2 and not board.is_pinned(color, move.to_square):
-            target_names = ', '.join(f'{chess.piece_name(board.piece_type_at(s))} on {chess.square_name(s)}'
-                                     for s in sorted(targets))
-            found.append((ply, f'Fork pattern · {prefix} · attacks {target_names}'))
-        for square in chess.SQUARES:
-            if (board.color_at(square) == (not color) and square not in old_pins
-                    and board.is_pinned(not color, square)):
-                found.append((ply, f'Absolute pin pattern · {prefix} · {chess.piece_name(board.piece_type_at(square))}'
-                              f' on {chess.square_name(square)} is pinned to its king'))
-                break
-        # A discovery must uncover a ray through the vacated square, not just
-        # add an attack after a capture. Ignore harmless queen attacks on defended
-        # minor pieces: those dominate ordinary positional continuations.
-        revealed = [(s, t) for s in chess.SQUARES if board.color_at(s) == color
-                    and s != move.to_square for t in board.attacks(s)
-                    if board.color_at(t) == (not color) and (s, t) not in old_attacks
-                    and board.piece_type_at(s) in (chess.BISHOP, chess.ROOK, chess.QUEEN)
-                    and chess.BB_SQUARES[move.from_square] & chess.between(s, t)
-                    and not board.is_pinned(color, s)
-                    and values[board.piece_type_at(t)] >= 3
-                    and (values[board.piece_type_at(t)] > values[board.piece_type_at(s)]
-                         or not board.is_attacked_by(not color, t))]
-        if revealed and not board.is_check():
-            names = ', '.join(f'{chess.piece_name(board.piece_type_at(s))} on {chess.square_name(s)}'
-                              f' attacks {chess.piece_name(board.piece_type_at(t))} on {chess.square_name(t)}'
-                              for s, t in revealed)
-            found.append((ply, f'Discovered attack · {prefix} · {names}'))
-        attackers = board.attackers(color, board.king(not color))
-        if board.is_check() and move.to_square not in attackers:
-            found.append((ply, f'Discovered check · {prefix}'))
-        # Follow several replies to exclude ordinary delayed material recovery.
-        horizon = min(len(pv), plies, ply + 5)
-        if material_hints and ply < horizon and not move.promotion:
-            reply = board.parse_uci(pv[ply])
-            if reply.to_square == move.to_square and board.is_capture(reply):
-                def balance(position):
-                    return sum(values[p.piece_type] * (1 if p.color == color else -1)
-                               for p in position.piece_map().values() if p.piece_type != chess.KING)
-
-                before = board.copy()
-                before.pop()
-                after = board.copy()
-                after.push(reply)
-                for text in pv[ply + 1:horizon]:
-                    after.push_uci(text)
-                loss = balance(before) - balance(after)
-                if loss > 0 and not after.is_checkmate():
-                    found.append((ply, f'Possible {chess.piece_name(piece.piece_type)} sacrifice · {prefix}'
-                                  f' · accepted on this line; material deficit persists through ply {horizon}'
-                                  f' (about {loss} pawn units)'))
-    return [(ply, text) for ply, text in found if ply >= min_ply]
 
 
 class _RankingSelector(QComboBox):
@@ -205,7 +65,7 @@ class AnalysisHistory(QWidget):
         self.mode.setToolTip('Show each checkpoint’s original ranking, or align matching moves across checkpoints.')
         self.mode.currentIndexChanged.connect(self._mode_changed)
         self.find = QPushButton('Find tactics')
-        self.find.setToolTip('Stop analysis, then scan the displayed lines for tactics and lasting material imbalances. Set how far the scan looks under More details.')
+        self.find.setToolTip('Stop analysis, then scan the displayed lines for checkmates and clear ways to win material. Set how far to look under More details.')
         self.find.clicked.connect(self.scan)
         self.reorder = QPushButton('Update move order')
         self.reorder.setAccessibleName('Update move order')
@@ -456,7 +316,8 @@ class AnalysisHistory(QWidget):
         truncated = 0
         self.result_scroll.show()
         self.set_focus(True)
-        note = QLabel(f'Checking plies {self.min_ply}–{self.max_ply} in the displayed lines…')
+        move_range = f'Half-moves {self.min_ply}–{self.max_ply}'
+        note = QLabel(f'{move_range} · Checking the displayed lines…')
         note.setWordWrap(True)
         note.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         self.results.addWidget(note)
@@ -465,16 +326,18 @@ class AnalysisHistory(QWidget):
             self.scanning = False
             self.find.setText('Find tactics')
             entries = sorted(findings.values(), key=lambda entry: (
-                0 if entry['study'] else 1 if entry['text'].startswith('Mate') else 2,
+                2 if entry['study'] else 0 if entry['title'] == 'Checkmate' else 1,
                 not entry['verified_eval'], entry['ply']))
-            idea_label = 'idea' if len(entries) == 1 else 'ideas'
+            tactics_count = sum(not entry['study'] for entry in entries)
+            studies_count = len(entries) - tactics_count
+            counts = f'{tactics_count} clear tactic' + ('s' if tactics_count != 1 else '')
+            if studies_count:
+                counts += f' · {studies_count} material ' + ('study' if studies_count == 1 else 'studies')
             lines_label = 'line' if line_count == 1 else 'lines'
-            note.setText(f'{len(entries)} {idea_label} in {line_count} {lines_label} · plies {self.min_ply}–{self.max_ply}. Select a row to explore.'
-                         + (f' {truncated} lines truncated.' if truncated else '')
-                         + (' No ideas found; adjust the ply range in More details.' if not entries else ''))
-            note.setToolTip('Material ideas require a lasting imbalance in the saved continuation. '
-                            'For deficits of at least two points, the side behind needs an eval above −1.00. '
-                            'The root line score is used when no cached evaluation exists for the resulting position.')
+            note.setText(f'{counts} in {line_count} {lines_label} · {move_range}. '
+                         + ('Select a row to explore.' if entries else 'You can include earlier moves under More details.')
+                         + (f' {truncated} lines truncated.' if truncated else ''))
+            note.setToolTip('A half-move is one move by either player. A material study compares the pieces each side has and the engine’s evaluation.')
             for entry in entries[:24]:
                 frame = QFrame()
                 frame.setObjectName('panel')
@@ -482,9 +345,10 @@ class AnalysisHistory(QWidget):
                 card = QVBoxLayout(frame)
                 card.setSpacing(6)
                 card.setContentsMargins(6, 3, 6, 3)
-                where = f"ply {entry['ply']} · {entry['move']}" if entry['ply'] else "Current position"
+                where = entry['move'] if entry['ply'] else "Current position"
                 ranks = ', '.join(str(r) for r in entry['ranks'])
-                row_button = QPushButton(f"{entry['title']} · {where} · lines {ranks}")
+                prefix = 'Material study · ' if entry['study'] else ''
+                row_button = QPushButton(f"{prefix}{entry['title']} · {where} · lines {ranks}")
                 row_button.setCheckable(True)
                 row_button.setStyleSheet('text-align:left;')
                 row_button.setToolTip(entry['text'])
@@ -496,7 +360,8 @@ class AnalysisHistory(QWidget):
                 description.setWordWrap(True)
                 description.setTextFormat(Qt.TextFormat.PlainText)
                 detail_layout.addWidget(description)
-                source = QLabel(f"Showing line {entry['source_rank']} · {entry['root_move']} · depth {entry['depth']} · Root White eval {entry['evaluation']}")
+                source = QLabel(f"Line {entry['source_rank']} · starts with {entry['root_move']} · "
+                                f"depth {entry['depth']} · starting evaluation for White {entry['evaluation']}")
                 source.setWordWrap(True)
                 detail_layout.addWidget(source)
                 board = chess.Board(self.root)
@@ -512,8 +377,8 @@ class AnalysisHistory(QWidget):
                 moves.preview_ended.connect(self.preview_end)
                 detail_layout.addWidget(moves)
                 actions = QHBoxLayout()
-                for title, ply in (('Before idea', entry['setup']),
-                                   ('Show idea', entry['ply'])):
+                for title, ply in (('Before move', entry['setup']),
+                                   ('Show position', entry['ply'])):
                     button = QPushButton(title)
                     button.setToolTip('Focus the tactics panel and preview this position. Hover over the continuation to explore each move.')
                     button.clicked.connect(lambda checked=False, p=entry['pv'], n=ply, t=entry['text']:
@@ -582,7 +447,8 @@ class AnalysisHistory(QWidget):
                     at_idea.push_uci(uci)
                 findings[key] = dict(
                     pv=pv, ply=ply, setup=setup, title=title, text=text,
-                    move=at_idea.san(chess.Move.from_uci(pv[ply - 1])) if ply else '',
+                    move=(f"{at_idea.fullmove_number}{'. ' if at_idea.turn else '… '}"
+                          f"{at_idea.san(chess.Move.from_uci(pv[ply - 1]))}") if ply else '',
                     ranks=ranks, source_rank=rank, depth=info.get('depth', '—'),
                     study=study, verified_eval=verified_eval,
                     root_move=root.san(chess.Move.from_uci(pv[0])),
@@ -592,10 +458,8 @@ class AnalysisHistory(QWidget):
             for idea in studies:
                 add(('material', idea.signature), idea.ply, idea.setup, idea.title, idea.description,
                     study=True, verified_eval=idea.verified_eval)
-            for ply, text in tactic_patterns(self.root, pv, self.max_ply, self.min_ply, material_hints=False):
-                # Group the same move and motif across reordered continuations.
-                normalized = re.sub(r'ply \d+', 'ply', text)
-                title = text.split(' · ')[0].replace(' pattern', '')
-                add((pv[ply - 1], normalized), ply, ply - 1, title, text)
+            for idea in tactic_patterns(self.root, pv, self.max_ply, self.min_ply):
+                text = ' '.join(part for part in (idea.explanation, idea.example) if part)
+                add((idea.title, pv[idea.ply - 1], idea.explanation), idea.ply, idea.ply - 1, idea.title, text)
             QTimer.singleShot(0, self, step)
         QTimer.singleShot(0, self, step)

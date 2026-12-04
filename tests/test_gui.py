@@ -363,9 +363,8 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(request.call_args.args[2], 2000)
         restored = normalize(w.config)
         self.assertEqual((restored["maia_rating_min"], restored["maia_rating_max"]), (1200, 2000))
-        with patch("nocturne.gui.window.QToolTip.showText") as tooltip:
-            w.eventFilter(w.board_guide_button, QEvent(QEvent.Type.Enter))
-        self.assertIn("Click to learn", tooltip.call_args.args[1])
+        w.eventFilter(w.board_guide_button, QEvent(QEvent.Type.Enter))
+        self.assertIn("Click to learn", w.variation_tooltips.bubble.text())
 
     def test_dragging_bottom_splitter_to_zero_collapses_moves(self):
         w = self.window
@@ -418,6 +417,65 @@ class GuiTests(unittest.TestCase):
         with patch("nocturne.gui.moves.QToolTip.showText") as tooltip:
             self.assertTrue(view.viewportEvent(event))
         self.assertEqual(tooltip.call_args.args[1], "Depth 15")
+
+    def test_analysis_tooltips_leave_variations_and_preview_clear(self):
+        from nocturne.gui.variation_tooltips import visible_rect
+
+        self._three_pvs()
+        window = self.window
+        window._set_cursor_preview(True)
+        window.config["leela_enabled"] = True
+        panel = window.leela_panel
+        panel.active = True
+        panel.game = window.game
+        panel.identity = (window.game.board.fen(),)
+        panel.lines = {1: dict(multipv=1, score_type="cp", score_value=25, depth=12,
+                              pv=["b1c3", "g8f6"], san=["Nc3", "Nf6"], wdl=(600, 300, 100))}
+        panel._render()
+        window._sync_insight_layout()
+        panel.show()
+        self.app.processEvents()
+
+        stockfish = window.candidates.rows[3][2]
+        leela, badge, _ = panel.rows[1]
+        for source, point, expected in (
+            (stockfish.viewport(), stockfish.viewport().rect().center(), "Scroll ahead"),
+            (badge, badge.rect().center(), "Win / draw / loss"),
+            (window.maia_controls.settings_button, window.maia_controls.settings_button.rect().center(),
+             "Choose an engine"),
+        ):
+            QApplication.sendEvent(source, QHelpEvent(QEvent.Type.ToolTip, point, source.mapToGlobal(point)))
+            tooltips = window.variation_tooltips
+            bubble = tooltips.bubble
+            self.assertTrue(bubble.isVisible())
+            self.assertIn(expected, bubble.text())
+            for view in (stockfish, leela):
+                area = visible_rect(view.viewport())
+                self.assertFalse(area.isEmpty())
+                self.assertFalse(bubble.geometry().intersects(area))
+
+        self._hover_word(stockfish, "Nc3")
+        self.assertTrue(window.hover_preview.isVisible())
+        point = stockfish.viewport().rect().center()
+        QApplication.sendEvent(stockfish.viewport(), QHelpEvent(QEvent.Type.ToolTip, point,
+                                                                  stockfish.viewport().mapToGlobal(point)))
+        self.assertTrue(bubble.isVisible())
+        self.assertTrue(all(not bubble.geometry().intersects(rect) for rect in tooltips.protected_rects()))
+
+        menu = window.candidates._line_menu(3)
+        menu.popup(badge.mapToGlobal(badge.rect().center()))
+        self.app.processEvents()
+        point = menu.actionGeometry(menu.actions()[0]).center()
+        QApplication.sendEvent(menu, QHelpEvent(QEvent.Type.ToolTip, point, menu.mapToGlobal(point)))
+        self.assertTrue(bubble.isVisible())
+        self.assertIn("Add the displayed moves", bubble.text())
+        self.assertFalse(bubble.geometry().intersects(menu.geometry()))
+        self.assertTrue(all(not bubble.geometry().intersects(rect) for rect in tooltips.protected_rects()))
+        menu.close()
+
+        block = window.screen().availableGeometry()
+        tooltips.show(badge, badge.mapToGlobal(badge.rect().center()), badge.toolTip(), [block])
+        self.assertFalse(bubble.isVisible())
 
     def test_bottom_moves_can_collapse_and_reopen(self):
         w = self.window
@@ -1440,6 +1498,7 @@ class GuiTests(unittest.TestCase):
 
         self._three_pvs()
         window = self.window
+        window._halt_analysis()
         panel = window.candidates
         view = panel.rows[3][2]
         self._hover_word(view, "Nc3")
@@ -1463,11 +1522,43 @@ class GuiTests(unittest.TestCase):
             self._wheel(view.viewport(), -120)
             preview_fen = window.board_view.display_board.fen()
             self.assertEqual(view.wheel_preview_ply, 2)
-            right_click()
+            QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, pos=point)
             self.assertEqual(menu.call_count, 2)
         self.assertEqual(window.game.board.fen(), preview_fen)
         self.assertEqual(window.game.sans, ["e4", "e5", "Nc3", "Nf6"])
         self.assertIsNone(window.board_view.preview_board)
+        self.assertFalse(window._analysis_enabled)
+
+    def test_right_click_opens_deeper_leela_preview_after_stop(self):
+        window = self.window
+        self._analysis_game("1. e4 e5 *")
+        window._set_cursor_preview(True)
+        window.config["leela_enabled"] = True
+        panel = window.leela_panel
+        panel.active = True
+        panel.game = window.game
+        panel.identity = (window.game.board.fen(),)
+        panel.lines = {1: dict(multipv=1, score_type="cp", score_value=25, depth=12,
+                              pv=["b1c3", "g8f6"], san=["Nc3", "Nf6"], wdl=(600, 300, 100))}
+        panel._render()
+        panel.show()
+        panel.pause_search(explicit=True)
+        self.app.processEvents()
+
+        view, badge, _ = panel.rows[1]
+        self.assertIn("Win / draw / loss", badge.toolTip())
+        self._hover_word(view, "Nc3")
+        cursor = view.document().find("Nc3")
+        cursor.setPosition(cursor.selectionStart() + 1)
+        point = view.cursorRect(cursor).center()
+        self._wheel(view.viewport(), -120)
+        self.assertEqual(view.wheel_preview_ply, 2)
+        self.assertTrue(window.hover_preview.isVisible())
+        preview_fen = window.hover_preview.board.display_board.fen()
+        QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, pos=point)
+        self.assertEqual(window.game.board.fen(), preview_fen)
+        self.assertEqual(window.game.sans, ["e4", "e5", "Nc3", "Nf6"])
+        self.assertTrue(panel.stopped_explicitly)
 
     def test_cursor_preview_history_orientation_appearance_bounds_and_toggle(self):
         self._analysis_game()

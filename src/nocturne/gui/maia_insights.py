@@ -5,13 +5,14 @@ from collections import OrderedDict
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QLabel, QScrollArea, QVBoxLayout, QWidget, QToolTip,
+    QFrame, QGridLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
     QComboBox, QHBoxLayout, QApplication, QSizePolicy,
 )
 from ..core.notation import san
 from ..maia import RATINGS, percentage
 from ..maia.risk import assess_moves
 from .theme import palette
+from .variation_tooltips import show_workspace_tooltip
 from .notation import FigurineToolButton, draw as draw_notation, html as notation_html, text_width
 
 from .maia_colors import COLORS, curve_colors
@@ -191,9 +192,9 @@ class RatingChart(QWidget):
         if hit is not None:
             _, move, rating, probability = hit
             self.setToolTip(f"{self.names.get(move, move)} · {rating} vs {rating}\n{probability*100:.6g}% predicted likelihood")
-            QToolTip.showText(event.globalPosition().toPoint(), self.toolTip(), self)
+            show_workspace_tooltip(self, event.globalPosition().toPoint(), self.toolTip())
             return
-        QToolTip.hideText()
+        show_workspace_tooltip(self, event.globalPosition().toPoint(), "")
         self.setToolTip("")
 
 

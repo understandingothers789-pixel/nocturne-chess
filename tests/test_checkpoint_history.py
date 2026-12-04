@@ -5,7 +5,8 @@ import tempfile
 from pathlib import Path
 import chess
 from PySide6.QtWidgets import QApplication
-from nocturne.gui.analysis_history import AnalysisHistory, tactic_patterns, exchange_description, material_imbalances
+from nocturne.gui.analysis_history import AnalysisHistory
+from nocturne.tactics import tactic_patterns
 from nocturne.tactic_studies import material_studies
 
 
@@ -180,18 +181,6 @@ class CheckpointTests(unittest.TestCase):
         finally:
             engine.connection.close()
 
-    def test_material_exchange_types_exclude_normal_trades(self):
-        self.assertIn('1 minor piece for 2 pawns', exchange_description({'minor piece': 1}, {'pawn': 2}))
-        self.assertIn('1 minor piece for 3 pawns', exchange_description({'minor piece': 1}, {'pawn': 3}))
-        self.assertIn('2 minor pieces for 1 rook + 1 pawn',
-                      exchange_description({'minor piece': 2}, {'rook': 1, 'pawn': 1}))
-        self.assertIsNone(exchange_description({'minor piece': 1}, {'minor piece': 1}))
-        self.assertIsNone(exchange_description({'pawn': 1}, {'pawn': 1}))
-        fen = '6k1/7p/8/8/8/3B4/8/6K1 w - - 0 1'
-        result = material_imbalances(fen, ['d3h7', 'g8h7'], min_ply=1)
-        self.assertTrue(any('1 minor piece for 1 pawn' in text for _, text in result))
-        self.assertFalse(material_imbalances(fen, ['d3h7', 'g8h7'], min_ply=4))
-
     def test_hidden_history_does_not_poll(self):
         w = self.widget
         self.assertFalse(w.poll.isActive())
@@ -201,39 +190,52 @@ class CheckpointTests(unittest.TestCase):
         w.hide()
         self.assertFalse(w.poll.isActive())
 
-    def test_fork_and_mate_patterns_and_plain_opening(self):
-        fen = '4k3/8/3r1q2/8/8/2N5/8/4K3 w - - 0 1'
-        self.assertTrue(any('Fork' in text for _, text in tactic_patterns(fen, ['c3e4'], min_ply=1)))
-        self.assertFalse(tactic_patterns(fen, ['c3e4']))
-        gambit = 'rnbqkbnr/ppp1pppp/8/3p4/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2'
-        self.assertTrue(any('Possible pawn sacrifice' in text for _, text in
-                            tactic_patterns(gambit, ['e2e4', 'd5e4', 'g1f3'], min_ply=1)))
-        self.assertFalse(tactic_patterns(chess.STARTING_FEN, ['e2e4', 'e7e5']))
-        board = chess.Board()
-        moves = ['f2f3', 'e7e5', 'g2g4', 'd8h4']
-        self.assertTrue(any('Mate' in text for _, text in tactic_patterns(board.fen(), moves)))
+    def test_fork_and_mate_require_a_concrete_result(self):
+        fen = 'r3k3/7p/8/1N6/8/8/8/R3K3 w - - 0 1'
+        idea, = tactic_patterns(fen, ['b5c7'], min_ply=1)
+        self.assertEqual((idea.ply, idea.title), (1, 'Fork'))
+        self.assertIn('knight on c7 attacks the king and rook on a8', idea.explanation)
+        self.assertIn('Nxa8', idea.example)
+        self.assertFalse(tactic_patterns(fen, ['b5c7']))
+        # Ne4 attacks both pieces, but the queen can simply take the knight.
+        self.assertFalse(tactic_patterns('4k3/8/3r1q2/8/8/2N5/8/4K3 w - - 0 1', ['c3e4'], min_ply=1))
+        self.assertFalse(tactic_patterns(chess.STARTING_FEN, ['e2e4', 'e7e5'], min_ply=1))
+        idea, = tactic_patterns(chess.STARTING_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'])
+        self.assertEqual((idea.ply, idea.title), (4, 'Checkmate'))
+        self.assertIn('no legal escape', idea.explanation)
 
-    def test_discovery_filters_harmless_defended_targets(self):
+    def test_discovery_filters_attacks_with_an_easy_escape(self):
         quiet = '6k1/8/6p1/7b/8/5N2/8/3Q2K1 w - - 0 1'
-        self.assertFalse(any('Discovered attack' in text for _, text in
-                             tactic_patterns(quiet, ['f3e1'], min_ply=1)))
-        tactical = '7k/8/8/8/4q3/8/2N5/1B4K1 w - - 0 1'
-        self.assertTrue(any('bishop on b1 attacks queen on e4' in text for _, text in
-                            tactic_patterns(tactical, ['c2a3'], min_ply=1)))
+        self.assertFalse(tactic_patterns(quiet, ['f3e1'], min_ply=1))
+        escapable = '7k/8/8/8/4q3/8/2N5/1B4K1 w - - 0 1'
+        self.assertFalse(tactic_patterns(escapable, ['c2a3'], min_ply=1))
+        tactical = '4k3/8/8/8/4N3/5P1r/8/K3R3 w - - 0 1'
+        idea, = tactic_patterns(tactical, ['e4g5'], min_ply=1)
+        self.assertEqual(idea.title, 'Discovered check')
+        self.assertIn('rook on e1 now gives check', idea.explanation)
+        self.assertIn('rook on h3', idea.explanation)
+
+    def test_pin_needs_a_capture_that_stays_profitable(self):
+        fen = '4k3/8/8/8/4n3/8/8/R6K w - - 0 1'
+        idea, = tactic_patterns(fen, ['a1e1'], min_ply=1)
+        self.assertEqual(idea.title, 'Pin')
+        self.assertIn('pins the knight on e4 to its king', idea.explanation)
+        safe_knight = '4k3/8/4n3/8/8/8/8/R6K w - - 0 1'
+        self.assertFalse(tactic_patterns(safe_knight, ['a1e1'], min_ply=1))
 
     def test_compact_rows_merge_reordered_prefixes_and_expand_on_selection(self):
         from PySide6.QtTest import QTest
         from PySide6.QtWidgets import QPushButton
         w = self.widget
-        w.position('fork', '4k3/8/3r1q2/8/8/2N5/8/R3K3 w - - 0 1', 1)
+        w.position('fork', 'r3k3/7p/8/1N6/8/8/8/R3K3 w - - 0 1', 1)
         w.min_ply = 1
-        w.live = {1: dict(pv=['c3e4'], multipv=1),
-                  2: dict(pv=['a1a2', 'e8f8', 'c3e4'], multipv=2)}
+        w.live = {1: dict(pv=['b5c7'], multipv=1),
+                  2: dict(pv=['a1a2', 'h7h6', 'b5c7'], multipv=2)}
         w.scan()
         QTest.qWait(50)
         self.assertEqual(len(w._tactic_details), 1)
         button, detail = w._tactic_details[0]
-        self.assertIn('Fork · ply 1', button.text())
+        self.assertIn('Fork · 1. Nc7+', button.text())
         self.assertIn('lines 1, 2', button.text())
         self.assertTrue(detail.isHidden())
         button.click()
@@ -246,13 +248,13 @@ class CheckpointTests(unittest.TestCase):
         from PySide6.QtTest import QTest
         from nocturne.gui.moves import MoveText
         w = self.widget
-        w.position('fork', '4k3/8/3r1q2/8/8/2N5/8/4K3 w - - 0 1', 1)
+        w.position('fork', 'r3k3/7p/8/1N6/8/8/8/4K3 w - - 0 1', 1)
         w.min_ply = 1
-        w.live = {1: dict(pv=['c3e4', 'e8f7'], multipv=1)}
+        w.live = {1: dict(pv=['b5c7', 'e8f7'], multipv=1)}
         w.scan()
         QTest.qWait(50)
         moves = w.results.itemAt(1).widget().findChild(MoveText)
-        self.assertEqual(moves.toPlainText(), 'Ne4 Kf7')
+        self.assertEqual(moves.toPlainText(), 'Nc7+ Kf7')
         self.assertTrue(moves.continuous_preview)
         self.assertEqual(moves.document().begin().blockFormat().lineHeight(), 100)
         previews = []
@@ -287,42 +289,41 @@ class CheckpointTests(unittest.TestCase):
         study, = material_studies(fen, pv, -250, {2: -99}, **options)
         self.assertEqual((study.title, study.ply, study.setup), ("White down 3 points", 2, 1))
         self.assertTrue(study.verified_eval)
-        self.assertIn("Cached position eval for White: -0.99", study.description)
-        candidate, = material_studies(fen, pv, 0, {}, **options)
-        self.assertIn("Root line eval", candidate.description)
+        self.assertIn("Stockfish gives White -0.99 in this position", study.description)
+        self.assertFalse(list(material_studies(fen, pv, 0, {}, **options)))
 
         fen = "7k/8/8/8/8/8/PP6/K7 b - - 0 1"
         self.assertFalse(list(material_studies(fen, ["h8g8", "a1b1"], 100, {}, **options)))
         study, = material_studies(fen, ["h8g8", "a1b1"], -120, {}, **options)
         self.assertEqual(study.title, "Black down 2 points")
-        self.assertIn("for Black: +1.20", study.description)
+        self.assertIn("Stockfish gives Black +1.20", study.description)
 
     def test_delayed_recapture_is_not_a_sacrifice(self):
         fen = 'rnbqkbnr/ppp1pppp/8/3p4/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2'
         pv = ['e2e4', 'd5e4', 'b1c3', 'g8f6', 'c3e4']
-        self.assertFalse(any('sacrifice' in text for _, text in tactic_patterns(fen, pv, min_ply=1)))
+        self.assertFalse(tactic_patterns(fen, pv, min_ply=1))
 
     def test_tactic_scan_merges_shared_lines_and_exposes_preview_actions(self):
         from PySide6.QtTest import QTest
         from PySide6.QtWidgets import QPushButton
         widget = self.widget
-        widget.position('fork', '4k3/8/3r1q2/8/8/2N5/8/4K3 w - - 0 1', 1)
+        widget.position('fork', 'r3k3/7p/8/1N6/8/8/8/4K3 w - - 0 1', 1)
         widget.min_ply = 1
-        widget.live = {rank: dict(pv=['c3e4'], multipv=rank, depth=12) for rank in (1, 2)}
+        widget.live = {rank: dict(pv=['b5c7'], multipv=rank, depth=12) for rank in (1, 2)}
         previews, inserted = [], []
         widget.preview.connect(lambda pv, ply, text: previews.append((pv, ply)))
         widget.insert.connect(inserted.append)
         widget.scan()
         QTest.qWait(50)
         self.assertFalse(widget.scanning)
-        self.assertIn('1 idea in 2 lines', widget.results.itemAt(0).widget().text())
+        self.assertIn('1 clear tactic in 2 lines', widget.results.itemAt(0).widget().text())
         card = widget.results.itemAt(1).widget()
         buttons = {button.text(): button for button in card.findChildren(QPushButton)}
-        buttons['Before idea'].click()
-        buttons['Show idea'].click()
+        buttons['Before move'].click()
+        buttons['Show position'].click()
         buttons['Add line'].click()
         self.assertEqual([ply for _, ply in previews], [0, 1])
-        self.assertEqual(inserted, [['c3e4']])
+        self.assertEqual(inserted, [['b5c7']])
         widget.cancel()
         self.assertTrue(widget.result_scroll.isHidden())
 
@@ -334,9 +335,9 @@ class CheckpointTests(unittest.TestCase):
             window = MainWindow(Path(folder))
             try:
                 history = window.checkpoint_history
-                history.position('fork', '4k3/8/3r1q2/8/8/2N5/8/4K3 w - - 0 1', 1)
+                history.position('fork', 'r3k3/7p/8/1N6/8/8/8/4K3 w - - 0 1', 1)
                 history.min_ply = 1
-                history.live = {1: dict(pv=['c3e4', 'e8f7'], multipv=1, depth=12)}
+                history.live = {1: dict(pv=['b5c7', 'e8f7'], multipv=1, depth=12)}
                 history.scan()
                 QTest.qWait(50)
                 self.assertTrue(history.focused)
@@ -346,7 +347,7 @@ class CheckpointTests(unittest.TestCase):
                 history.back.click()
                 self.assertFalse(window.candidate_splitter.isHidden())
                 self.assertFalse(history.result_scroll.isHidden())
-                history.show_idea(['c3e4'], 1, 'Fork')
+                history.show_idea(['b5c7'], 1, 'Fork')
                 self.assertTrue(window.candidate_splitter.isHidden())
                 history.cancel()
                 self.assertFalse(window.candidate_splitter.isHidden())

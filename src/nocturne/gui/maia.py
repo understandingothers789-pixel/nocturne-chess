@@ -1,6 +1,5 @@
 """Compact Maia controls and the optional legal-move view inside analysis."""
-from PySide6.QtCore import Signal, Qt, QSize, QEvent
-from PySide6.QtWidgets import QToolTip
+from PySide6.QtCore import Signal, Qt, QPoint, QSize, QEvent
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QCheckBox,
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView, QGridLayout, QSizePolicy, QScrollArea, QSpinBox,
@@ -9,6 +8,7 @@ from ..maia import RATINGS, percentage
 from ..engine.uci_types import score_label
 from .wheel import WheelSteps
 from .widgets import ElidedLabel
+from .variation_tooltips import show_workspace_tooltip
 
 
 class RatingDragBox(QComboBox):
@@ -257,7 +257,7 @@ class MaiaControls(QWidget):
         self._shown_preview = None
         self._wheel.reset()
         self.preview_ended.emit()
-        QToolTip.hideText()
+        show_workspace_tooltip(self.table.viewport(), QPoint(), "")
 
     def eventFilter(self, watched, event):
         if watched is self.table.viewport():
@@ -285,8 +285,8 @@ class MaiaControls(QWidget):
                             self._shown_preview = signature
                         self.pointer_moved.emit(event.globalPosition().toPoint())
                     else:
-                        QToolTip.showText(event.globalPosition().toPoint(),
-                                          "No Stockfish variation available for this move.", self.table)
+                        show_workspace_tooltip(self.table.viewport(), event.globalPosition().toPoint(),
+                                               "No Stockfish variation available for this move.")
                     if event.type() == QEvent.Type.Wheel:
                         event.accept()
                         return True

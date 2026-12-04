@@ -94,6 +94,7 @@ from .game_line import GameLine
 from .saved_game_preview import SavedGameMoves
 from .study_tabs import StudyTabBar
 from .hover_preview import HoverPreview, MiniBoard
+from .variation_tooltips import VariationTooltips
 from .wheel import WheelSteps
 from .workspace import DockWorkspace
 from .theme import APP_ICON, palette, stylesheet
@@ -234,6 +235,7 @@ class MainWindow(QMainWindow):
         self._navigation_refresh_timer.timeout.connect(self._flush_navigation_refresh)
         self._build()
         self.hover_preview = HoverPreview(self)
+        self.variation_tooltips = VariationTooltips(self)
         self.candidates.pointer_moved.connect(self._move_cursor_preview)
         self.analysis_history.pointer_moved.connect(self._move_cursor_preview)
         self.engine = EngineController(self)
@@ -1791,7 +1793,8 @@ class MainWindow(QMainWindow):
             title = title or menu.title().replace("&", "")
             description = menu_help(action, menu)
             if description:
-                self._menu_help_panel.show_help(title, description, menu, root, action)
+                self._menu_help_panel.show_help(title, description, menu, root, action,
+                                                self.variation_tooltips.protected_rects())
             else:
                 self._menu_help_panel.hide()
 
@@ -1890,9 +1893,10 @@ class MainWindow(QMainWindow):
                     self._toggle_bottom_moves()
         if watched is getattr(self, "board_guide_button", None):
             if event.type() == QEvent.Type.Enter:
-                QToolTip.showText(watched.mapToGlobal(watched.rect().bottomLeft()), watched.toolTip(), watched)
+                self.variation_tooltips.show(watched, watched.mapToGlobal(watched.rect().bottomLeft()),
+                                             watched.toolTip())
             elif event.type() == QEvent.Type.Leave:
-                QToolTip.hideText()
+                self.variation_tooltips.hide()
         if self._closing:
             return super().eventFilter(watched, event)
         if (event.type() == QEvent.Type.KeyPress
@@ -2791,7 +2795,7 @@ class MainWindow(QMainWindow):
         form.addRow(first_label, minimum)
         form.addRow(last_label, maximum)
         layout.addLayout(form)
-        note = QLabel("Tactics scans saved lines for teaching positions. Material already on the board can appear regardless of the first ply setting. Changes apply to the next scan or search.")
+        note = QLabel("Find tactics looks for checkmates and clear ways to win material. Material studies can include the current position. Changes apply to the next scan or search.")
         note.setWordWrap(True)
         layout.addWidget(note)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)

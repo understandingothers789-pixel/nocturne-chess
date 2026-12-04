@@ -13,9 +13,11 @@ Checkpoints remain attached to their game position in memory (up to 128 position
 
 Stop Stockfish and Leela first, then click **Find tactics**. The scan checks plies 4–12 by default of each line in the selected checkpoint, or current lines for Live. It runs in small cancellable steps. Changing checkpoint or position, or restarting analysis, cancels unfinished work. Click a result to preview the relevant position.
 
-Results describe forks, newly created absolute pins, discovered attacks/checks, mate on the captured line, and possible sacrifices. Possible sacrifices require an offered piece to be captured on the next ply without equal immediate recovery; ordinary captures and exchanges are excluded. This intentionally conservative heuristic can miss sacrifices, including deeper compensation and declined offers.
+The scan shows checkmates played in a line and clear material-winning forks, pins and discoveries. Each material-winning tactic names the pieces and squares and gives an example reply and capture. The scan checks every immediate legal reply and looks for a capture that keeps a gain of at least two material points after any immediate capture in return. It also checks for mate in one against the side trying the tactic. This short check can miss deeper combinations.
 
-These are pattern hints, not engine verification of a forced tactic or a sound sacrifice. A mate on one PV does not establish mate against every defense. No separate verification engine is launched in this version.
+**Material study** rows describe lasting imbalances such as a minor piece for three pawns. They use an exact score for the position shown. An imbalance that leaves one side at least two points behind needs an evaluation better than −1.00 for that side. Stockfish runs no additional searches during the scan.
+
+Rows use the move number and notation from the game. **Before move** shows the setup and **Show position** returns to the result. The scan range is given in half-moves, with each move by White or Black counting once.
 
 ## More details
 

@@ -40,7 +40,7 @@ def _describe(counts, *, compact=False):
 
 
 def material_studies(fen, pv, white_line_score, position_scores, *, first_ply, last_ply):
-    """Use cached position evaluations first and the root line score as a clue."""
+    """Require an exact evaluation of the position being shown."""
     board = chess.Board(fen)
     balances = [_material_delta(board)]
     for uci in pv[:last_ply + 2]:
@@ -65,13 +65,15 @@ def material_studies(fen, pv, white_line_score, position_scores, *, first_ply, l
         deficit = abs(balance)
         side = "Black" if balance > 0 else "White"
         cached_score = position_scores.get(ply)
-        score = cached_score if cached_score is not None else white_line_score
-        side_score = None if score is None else (score if side == "White" else -score)
-        compensated = deficit >= 2 and side_score is not None and side_score > -100
+        score = cached_score if cached_score is not None else white_line_score if ply == 0 else None
+        if score is None:
+            continue
+        side_score = score if side == "White" else -score
+        compensated = deficit >= 2 and side_score > -100
         unusual_exchange = (sum(white) and sum(black) and max(sum(white), sum(black)) >= 2
                             and (any(white[1:]) or any(black[1:])))
 
-        if unusual_exchange and (deficit <= 1 or compensated):
+        if unusual_exchange and (deficit <= 1 and abs(score) <= 100 or compensated):
             # Put the more valuable piece first so familiar pairings scan well.
             first, second = sorted((white, black), key=lambda counts: counts[::-1], reverse=True)
             title = f"{_describe(first, compact=True)} for {_describe(second, compact=True)}"
@@ -80,14 +82,10 @@ def material_studies(fen, pv, white_line_score, position_scores, *, first_ply, l
         else:
             continue
 
-        parts = [f"Extra material after matching pieces cancel: White has {_describe(white)}; Black has {_describe(black)}."]
+        parts = [f"Comparing the pieces left over, White has {_describe(white)}. Black has {_describe(black)}."]
         if compensated:
             parts.append(f"{side} is down {deficit} points in material.")
-        if score is not None:
-            source = "Cached position eval" if cached_score is not None else "Root line eval"
-            perspective, shown_score = (side, side_score) if compensated else ("White", score)
-            parts.append(f"{source} for {perspective}: {shown_score / 100:+.2f}.")
-            if cached_score is None and ply:
-                parts.append("The resulting position was not separately evaluated.")
+        perspective, shown_score = (side, side_score) if compensated else ("White", score)
+        parts.append(f"Stockfish gives {perspective} {shown_score / 100:+.2f} in this position.")
         seen.add(delta)
         yield MaterialStudy(delta, ply, max(0, start - 1), title, " ".join(parts), cached_score is not None)

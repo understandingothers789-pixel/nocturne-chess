@@ -51,6 +51,7 @@ class MoveText(QTextBrowser):
         self._book_departure = None
         self._book_departures = {}
         self._pressed_move = None
+        self._opened_on_right_press = False
         self.wheel_navigation = True
         self._wheel_steps = WheelSteps()
         if auto_fit:
@@ -104,23 +105,46 @@ class MoveText(QTextBrowser):
         return (self.candidate_rank is not None and self.wheel_preview_ply is not None
                 and self.wheel_preview_ply > max(1, self._last_pointer_hovered or 0))
 
+    def has_moves(self):
+        return any(index is not None for _, index in self._items)
+
+    def depth_tooltip(self, point):
+        if self.candidate_depth is None:
+            return ""
+        cursor = self.document().find(f"d{self.candidate_depth}")
+        if cursor.isNull():
+            return ""
+        start, end = QTextCursor(cursor), QTextCursor(cursor)
+        start.setPosition(cursor.selectionStart())
+        end.setPosition(cursor.selectionEnd())
+        rect = self.cursorRect(start).united(self.cursorRect(end)).adjusted(-2, -2, 2, 2)
+        return f"Depth {self.candidate_depth}" if rect.contains(point) else ""
+
     def viewportEvent(self, event):
-        if (event.type() == QEvent.Type.ContextMenu and event.reason() == QContextMenuEvent.Reason.Mouse
-                and self.can_open_wheel_preview()):
-            self._click(QUrl(f"move:{self.wheel_preview_ply}"))
+        if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.RightButton:
+            # The native context-menu event can arrive on release, after Qt
+            # changes focus and the displayed preview gets cleared.
+            self._opened_on_right_press = self.can_open_wheel_preview()
+            if self._opened_on_right_press:
+                self._click(QUrl(f"move:{self.wheel_preview_ply}"))
+                event.accept()
+                return True
+        if (event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.RightButton
+                and self._opened_on_right_press):
             event.accept()
             return True
-        if event.type() == QEvent.Type.ToolTip and self.candidate_depth is not None:
-            cursor = self.document().find(f"d{self.candidate_depth}")
-            if not cursor.isNull():
-                start = QTextCursor(cursor)
-                start.setPosition(cursor.selectionStart())
-                end = QTextCursor(cursor)
-                end.setPosition(cursor.selectionEnd())
-                rect = self.cursorRect(start).united(self.cursorRect(end)).adjusted(-2, -2, 2, 2)
-                if rect.contains(event.pos()):
-                    QToolTip.showText(event.globalPos(), f"Depth {self.candidate_depth}", self.viewport(), rect)
-                    return True
+        if event.type() == QEvent.Type.ContextMenu and event.reason() == QContextMenuEvent.Reason.Mouse:
+            if self._opened_on_right_press:
+                self._opened_on_right_press = False
+                event.accept()
+                return True
+            if self.can_open_wheel_preview():
+                self._click(QUrl(f"move:{self.wheel_preview_ply}"))
+                event.accept()
+                return True
+        if event.type() == QEvent.Type.ToolTip and (tip := self.depth_tooltip(event.pos())):
+            QToolTip.showText(event.globalPos(), tip, self.viewport())
+            return True
         if event.type() == QEvent.Type.Leave:
             self.cancel_preview(pointer=True)
         return super().viewportEvent(event)
@@ -166,7 +190,7 @@ class MoveText(QTextBrowser):
         self._book_departure = book_departure
         self._book_departures = departures
         self.viewport().setToolTip(
-            "Hover to preview a move or click to play up to it. With wheel previews enabled, scroll farther ahead and right-click to open the previewed position."
+            "Click a move to play to it.\nScroll ahead, then right-click to open the previewed position."
             if self.candidate_rank is not None else ""
         )
         if self.candidate_rank is not None:

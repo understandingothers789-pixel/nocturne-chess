@@ -640,8 +640,7 @@ class LeelaPanel(QWidget):
             moves.set_moves([(text, i + 1) for i, text in enumerate(info['san'])], light=light, figurines=True)
             wdl = self._wdl(info)
             badge.setText(' / '.join(f'{n/10:.1f}' for n in wdl) if wdl else '— / — / —')
-            badge.setToolTip('Win / draw / loss percentages for ' + self.config['leela_side'] +
-                             '. Evaluation uses Lc0’s centipawn conversion, in White’s perspective.')
+            badge.setToolTip(f"Win / draw / loss\n{self.config['leela_side'].title()} (%)")
             badge_style = f"color: {colors['maia']}; background: {colors['maia_soft']}; padding: 3px;"
             if badge.styleSheet() != badge_style:
                 badge.setStyleSheet(badge_style)
