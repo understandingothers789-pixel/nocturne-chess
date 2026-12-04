@@ -249,9 +249,13 @@ class UciConnection(QObject):
                 self.status.emit(self.name + " · ready")
         elif line.startswith("bestmove "):
             if self.phase == "stopping":
-                self.phase = "barrier"
-                self.send("isready")
-                self.timer.start(self.timeout_ms)
+                if self.pending is not None:
+                    # Preparation's readyok also drains any output from the stopped search.
+                    self._safe_prepare()
+                else:
+                    self.phase = "barrier"
+                    self.send("isready")
+                    self.timer.start(self.timeout_ms)
             elif self.phase == "search" and self.running:
                 self.timer.stop()
                 generation = self.running[0]

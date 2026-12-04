@@ -160,10 +160,12 @@ class QtIntegration(unittest.TestCase):
         self.assertEqual(controller.connection.applied["Threads"], "1")
         self.assertGreater(new, generation)
         self.assertTrue(all("a1a8" not in p.get("pv", []) for g, k, p in messages if g == new))
-        log = "\n".join(controller.connection.log)
-        self.assertIn("> stop", log)
-        self.assertIn("> isready", log)
-        self.assertEqual(list(controller.connection.log).count("> ucinewgame"), 1)
+        log = list(controller.connection.log)
+        handoff = log[log.index("> stop"):]
+        next_position = next(i for i, line in enumerate(handoff) if line.startswith("> position fen "))
+        self.assertEqual(handoff[:next_position].count("> isready"), 1)
+        self.assertLess(handoff.index("> setoption name Threads value 1"), handoff.index("> isready"))
+        self.assertEqual(log.count("> ucinewgame"), 1)
         new = controller.start(game, limits, sys.executable, arguments=[SIMULATOR],
                                search_context=("black", 2400, 100))
         self.wait_until(lambda: any(g == new and k == "result" for g, k, p in messages))
@@ -526,6 +528,32 @@ class QtIntegration(unittest.TestCase):
             window._navigate(1)
             self.wait_until(lambda: set(window.candidates.lines) == {1, 2, 3})
             self.assertEqual(window._effective_multipv(), 3)
+
+    def test_forward_navigation_uses_previous_continuation_until_fresh_search(self):
+        with self.workspace() as window:
+            window.timer.stop()
+            window.profiles = [self.profile()]
+            window.config.update(engine_id="simulator", analysis_kind="infinite", multipv=2)
+            window.game = Game.from_pgn("1.e4 e5 *")
+            window.game.navigate(0)
+            window._apply_settings()
+            window._refresh()
+            window._schedule_engine()
+            self.wait_until(lambda: len(window.candidates.lines) == 2)
+            previous_line = window.candidates.lines[1]["pv"]
+            pid = window.engine.connection.process.processId()
+
+            window._redo()
+            self.assertEqual(window.game.cursor, 1)
+            self.assertEqual(window.candidates.lines[1]["pv"], previous_line[1:])
+            self.assertIn("Previous continuation", window.telemetry.text())
+            self.assertTrue(window._navigation_refresh_timer.isActive())
+            self.assertTrue(window.engine.busy)
+            self.assertFalse(window.game.nodes[window.game.current_node].analysis)
+
+            self.wait_until(lambda: not window._carried_pv_identity and len(window.candidates.lines) == 2)
+            self.assertNotIn("Previous continuation", window.telemetry.text())
+            self.assertEqual(window.engine.connection.process.processId(), pid)
 
     def test_hover_over_empty_candidate_does_not_hide_first_result(self):
         with self.workspace() as window:

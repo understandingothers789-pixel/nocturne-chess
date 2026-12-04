@@ -212,6 +212,7 @@ class MainWindow(QMainWindow):
         self._lab = None
         self._benchmark_report = None
         self._last_info = None
+        self._carried_pv_identity = None
         self._history_signature = None
         self._analysis_layout_active = None
         self._dock_workspace = None
@@ -4682,9 +4683,9 @@ class MainWindow(QMainWindow):
             )
             self._restore_position_analysis()
             if continuation and self._last_info is None:
+                self._carried_pv_identity = self._position_identity()
                 self._show_info(continuation, {"turn": self.game.board.turn,
                                 "multipv": self._effective_multipv()}, store=False)
-                self._carried_pv_identity = self._position_identity()
                 self.telemetry.setToolTip("Previous position’s continuation; awaiting fresh analysis.")
                 self.engine_state.setText(self._active_engine_name() + " · previous continuation")
         outcome = self.game.outcome
@@ -5010,6 +5011,7 @@ class MainWindow(QMainWindow):
         if self.game.cursor >= len(self.game.moves):
             return
         analyze = self._navigation_should_analyze()
+        defer_secondary = self.analysis_mode and analyze
         self._stop_engine()
         self._ensure_analysis_copy()
         if self.game.redo():
@@ -5018,9 +5020,9 @@ class MainWindow(QMainWindow):
             self._analysis_enabled = analyze
             if analyze:
                 self.paused = False
-            self._refresh()
-            self._save()
-            self._schedule_engine()
+            self._refresh(defer_secondary=defer_secondary)
+            self._schedule_engine(preserve_position_analysis=defer_secondary)
+            self._save(defer=defer_secondary)
 
     def _wheel_game(self, steps):
         self._interrupt_automation()
@@ -5033,6 +5035,7 @@ class MainWindow(QMainWindow):
             return
         analyze = self._navigation_should_analyze()
         previous = self.game.cursor
+        defer_secondary = self.analysis_mode and analyze and cursor == previous + 1
         self._stop_engine()
         self._ensure_analysis_copy()
         self.game.navigate(cursor)
@@ -5046,13 +5049,15 @@ class MainWindow(QMainWindow):
             self.paused = False
         self.analysis_nav.setChecked(True)
         self.title_label.setText("Room to explore.")
-        self._refresh()
-        self._schedule_engine()
+        self._refresh(defer_secondary=defer_secondary)
+        self._schedule_engine(preserve_position_analysis=defer_secondary)
 
     def _navigate_node(self, node_id):
         if not self.analysis_mode and not self.config.get("takebacks", True):
             return
         analyze = self._navigation_should_analyze()
+        defer_secondary = (self.analysis_mode and analyze
+                           and self.game.nodes[node_id].parent == self.game.current_node)
         self._stop_engine()
         self._ensure_analysis_copy()
         self.game.select_node(node_id)
@@ -5060,9 +5065,9 @@ class MainWindow(QMainWindow):
         self._analysis_enabled = analyze
         if analyze:
             self.paused = False
-        self._refresh()
-        self._save()
-        self._schedule_engine()
+        self._refresh(defer_secondary=defer_secondary)
+        self._schedule_engine(preserve_position_analysis=defer_secondary)
+        self._save(defer=defer_secondary)
 
     def _sibling(self, direction):
         node = self.game.nodes[self.game.current_node]
@@ -5761,8 +5766,10 @@ class MainWindow(QMainWindow):
         self._job = None
         if hasattr(self, "quick_analysis_button"):
             self.quick_analysis_button.setText("Analyze")
-        if old_job and old_job.get("identity") == self._position_identity() and self._last_info:
-            self._store_analysis(self.game, self.game.current_node, self._last_info, old_job["turn"], old_job)
+        if old_job and old_job.get("identity") == self._position_identity():
+            search_info = old_job.get("lines", {}).get(1)
+            if search_info:
+                self._store_analysis(self.game, self.game.current_node, search_info, old_job["turn"], old_job)
         if old_job and old_job["kind"] != "benchmark":
             self.engine_state.setText("Search canceled")
             self.statusBar().showMessage("Search canceled", 3000)
@@ -6085,6 +6092,9 @@ class MainWindow(QMainWindow):
             self.board_view.update()
 
     def _render_telemetry(self, info):
+        if self._carried_pv_identity == self._position_identity():
+            self.telemetry.setText("Previous continuation · awaiting fresh analysis")
+            return
         colors = palette(self._appearance_config().get("light", False))
         depth = str(info["depth"])
         if self.config.get("show_seldepth", False):
