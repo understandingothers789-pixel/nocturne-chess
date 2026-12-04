@@ -202,13 +202,14 @@ class AnalysisHistory(QWidget):
         self._compact_controls = None
         self.mode = _RankingSelector()
         self.mode.addItems(['Rank at that time', 'Keep moves in place'])
+        self.mode.setToolTip('Show each checkpoint’s original ranking, or align matching moves across checkpoints.')
         self.mode.currentIndexChanged.connect(self._mode_changed)
         self.find = QPushButton('Find tactics')
-        self.find.setToolTip('Stop analysis first. Find lasting material imbalances, compensation and tactical motifs in the current position and displayed lines. More details controls the first and last ply. A ply is one move by either player.')
+        self.find.setToolTip('Stop analysis, then scan the displayed lines for tactics and lasting material imbalances. Set how far the scan looks under More details.')
         self.find.clicked.connect(self.scan)
         self.reorder = QPushButton('Update move order')
         self.reorder.setAccessibleName('Update move order')
-        self.reorder.setToolTip('Use the current live ranking for the fixed move order.')
+        self.reorder.setToolTip('Rebuild the fixed move order from the latest live rankings.')
         self.reorder.clicked.connect(self._mode_changed)
         self.reorder.hide()
         self.caption = ElidedLabel()
@@ -334,7 +335,9 @@ class AnalysisHistory(QWidget):
             button = QPushButton('Live' if value is None else node_label(value))
             button.setCheckable(True)
             button.setChecked(self.selected == value)
-            if value is not None:
+            if value is None:
+                button.setToolTip('Return to the latest search output for this position.')
+            else:
                 actual, lines = self.checkpoints[value]
                 previous = value not in self.fresh_checkpoints
                 origin = 'Previous run' if previous else 'Current run'

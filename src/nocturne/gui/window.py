@@ -355,12 +355,14 @@ class MainWindow(QMainWindow):
         self.study_tabs.tabCloseRequested.connect(self._close_study)
         self.study_tabs.tabMoved.connect(self._save_study_tab_order)
         study_row.addWidget(self.study_tabs, 1)
-        study_row.addWidget(button("＋", self._new_study, "quiet"))
+        new_study_button = button("＋", self._new_study, "quiet")
+        new_study_button.setAccessibleName("New study tab")
+        new_study_button.setToolTip("Open a separate study tab and keep your current game open.")
+        study_row.addWidget(new_study_button)
         self.quick_analysis_button = button("Analyze", self._analyze, "primary")
         self.quick_analysis_button.setToolTip(
             "Start or stop Stockfish and enabled Leela analysis for this position. "
-            "Completed Leela results are kept. Ctrl+G starts; Ctrl+H stops. "
-            "F12 analyzes the game line.")
+            "During auto-play or game review, this button controls the active task.")
         self.quick_analysis_button.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         study_row.addWidget(self.quick_analysis_button)
         content.addLayout(study_row)
@@ -393,8 +395,9 @@ class MainWindow(QMainWindow):
             marker.setFixedSize(9, 9)
             caption, value = label(title, "clockCaption"), label("∞", "analysisClock")
             value.setAccessibleName(title + " chess clock")
+            value.setToolTip(f"{title}’s remaining time at this position. Imported games need PGN clock annotations.")
             last = label("", "clockLastMove")
-            last.setToolTip("Time spent on this player’s most recent move.")
+            last.setToolTip("Time spent on this player’s most recent move, when timing data is available.")
             if color == 1:
                 for widget in (marker, caption, value, last):
                     card_layout.addWidget(widget)
@@ -428,11 +431,15 @@ class MainWindow(QMainWindow):
         self.board_arrow_key = label("", "muted")
         board_tools.addWidget(self.board_arrow_key)
         board_tools.addStretch()
-        board_tools.addWidget(button("⇅  Flip", self._flip, "quiet"))
-        board_tools.addWidget(button("Copy FEN", self._copy_fen, "quiet"))
+        flip_button = button("⇅  Flip", self._flip, "quiet")
+        flip_button.setToolTip("Swap which color is at the bottom of the board.")
+        board_tools.addWidget(flip_button)
+        copy_fen = button("Copy FEN", self._copy_fen, "quiet")
+        copy_fen.setToolTip("Copy the current position as FEN, including the side to move and castling rights.")
+        board_tools.addWidget(copy_fen)
         guide = button("?", self._show_board_guide, "quiet")
         guide.setAccessibleName("Board symbols guide")
-        guide.setToolTip("Click to learn what the arrow layouts, board symbols and percentages mean.")
+        guide.setToolTip("Click to learn how to read the board and use the analysis controls.")
         guide.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips)
         guide.setToolTipDuration(15000)
         self.board_guide_button = guide
@@ -533,11 +540,11 @@ class MainWindow(QMainWindow):
         self.analysis_history_toggle.setAccessibleName("Analysis history")
         self.analysis_history_toggle.setStyleSheet("QPushButton#historyToggle {border:none; background:transparent; padding:2px 4px;} QPushButton#historyToggle:checked {border-bottom:2px solid #8cd2c3;}")
         self.analysis_history_toggle.setChecked(self.config.get("checkpoint_history", False))
-        self.analysis_history_toggle.setToolTip("Capture interactive MultiPV checkpoints at 1M, 2M, 4M nodes and onward. A new search replaces this position’s checkpoints.")
+        self.analysis_history_toggle.setToolTip("Browse the lines captured at 1M, 2M, 4M nodes and later milestones. A new search keeps older checkpoints until it captures the same milestone again.")
         history_details = QPushButton("More details")
         history_details.setFlat(True)
         history_details.setAccessibleName("Analysis history options")
-        history_details.setToolTip("Set checkpoint capture and the range for finding tactics.")
+        history_details.setToolTip("Choose whether to capture history while it’s hidden, how to capture it, and how far Find tactics looks.")
         history_details.clicked.connect(self._checkpoint_details)
         self.maia_column_title = label("MAIA · 1800", "maiaHeading")
         self.maia_column_title.setAlignment(Qt.AlignmentFlag.AlignRight)
@@ -913,7 +920,7 @@ class MainWindow(QMainWindow):
         self.maia_right_action.setChecked(self.config.get("maia_panels_right", False))
         add(display, "Flip board", self._flip, "F")
         add(display, "Clear arrows and marks", self._escape, "Escape").setToolTip(
-            "Clear board annotations and stop active automation")
+            "Clear your board annotations and end the current preview. Active self-play or game review also stops.")
         display.addSeparator()
         for key, text in (
             ("coordinates", "Coordinates"),
@@ -935,34 +942,34 @@ class MainWindow(QMainWindow):
         self.board_arrow_actions = {}
         loss_colors = ("Teal marks the leader. Alternatives are green below 2 percentage points of expected-score "
                        "loss, yellow from 2 to under 4, and red from 4 onward.")
-        lichess_cutoff = ("Stockfish only. The top arrow is pale blue. Gray alternatives thin as Lichess's estimated "
+        lichess_cutoff = ("Stockfish only. The top arrow is blue. Gray alternatives get thinner as estimated "
                           "winning-chance loss grows and are hidden at 20 percentage points or more.")
         choices = (
             ("classic", "Chess Potter Classic", "Shows every available Stockfish MultiPV line with no evaluation cutoff. "
-             "Stockfish circles show pawn evaluations from White’s perspective. "
+             "Stockfish circles show evaluations in pawns from White’s perspective. "
              "Numbered rods show Leela ranks when available, or Maia ranks for moves above 10% predicted popularity. "
-             "Saved continuation arrows follow the separate Display setting."),
+             "The optional saved continuation arrows are faint brown."),
             ("lichess", "Lichess", lichess_cutoff),
             ("lichess-ranked", "Lichess · ranked", lichess_cutoff + " Circles number visible arrows from best to worst. "
              "Their backgrounds use Nibbler's expected-score colors. " + loss_colors),
-            ("lichess-evaluation", "Lichess · evaluation", lichess_cutoff + " Circles show signed centipawns from "
+            ("lichess-evaluation", "Lichess · evaluation", lichess_cutoff + " Circles show evaluations in pawns from "
              "White’s perspective, using the same colors as Lichess · ranked. " + loss_colors),
             ("nibbler", "Nibbler Centipawns", "Stockfish only. Circles show pawn evaluations from White’s perspective. Alternatives at "
              "least 10 percentage points behind the leader in expected score are hidden. " + loss_colors),
-            ("nibbler-centipawns", "Nibbler Centipawns Smaller", "Stockfish evaluations in the previous whole-centipawn format. "
+            ("nibbler-centipawns", "Nibbler Centipawns Smaller", "Stockfish only. Circles show whole centipawns from White’s perspective, so 150 means +1.50 pawns. "
              "Alternatives at least 10 percentage points behind the leader in expected score are hidden. " + loss_colors),
-            ("nibbler-win-percentage", "Nibbler · expected score", "Circles show expected score for the side to move "
+            ("nibbler-win-percentage", "Nibbler · expected score", "Stockfish only. Circles show expected score for the side to move "
              "as a percentage. Alternatives at least 10 percentage points behind the leader are hidden. " + loss_colors),
             ("nibbler-multipv", "Nibbler · MultiPV", "Thin rods and rank circles for every available Stockfish line "
              "within the MultiPV count. There is no score cutoff. " + loss_colors),
         )
         for key, title, tip in (*choices, *(
             (key, " + ".join(names),
-             f"Compare the top two moves from {' and '.join(names)}. "
+             f"Show up to the top two moves from {' and '.join(names)}. "
              + ("Stockfish shows pawn evaluations from White’s perspective and the other source shows rank. "
                 if "Stockfish" in names else "Each source shows its own rank. ")
-             + "Shared moves show both labels. Stockfish and Leela have no score cutoff. "
-             + ("Maia uses moves above 10% predicted popularity." if "Maia" in names else ""))
+             + "For a displayed move, both sources are shown when both recommend it. "
+             + ("Maia arrows must be enabled and show moves above 10% predicted likelihood." if "Maia" in names else ""))
             for key, names in BOARD_ARROW_PAIRS.items()
         )):
             if key == "stockfish-leela":
@@ -978,7 +985,7 @@ class MainWindow(QMainWindow):
         self.stockfish_arrow_action = self.stockfish_arrow_menu.menuAction()
         self.stockfish_arrow_action.setCheckable(True)
         self.stockfish_arrow_action.setToolTip(
-            "Green is within the first threshold, yellow within the second, and red is beyond it."
+            "Recolor Stockfish arrows in Chess Potter Classic. Green means the move is within the first evaluation-loss threshold, yellow within the second, and red above both."
         )
         self.stockfish_arrow_action.toggled.connect(self._set_candidate_loss_arrows)
         arrow_threshold_action = QWidgetAction(self.stockfish_arrow_menu)
@@ -996,9 +1003,10 @@ class MainWindow(QMainWindow):
         self.arrow_yellow_spin.setSingleStep(0.05)
         self.arrow_yellow_spin.setDecimals(2)
         self.arrow_yellow_spin.setSuffix(" pawns")
-        self.arrow_yellow_spin.setToolTip("Moves within this loss are yellow; larger losses are red.")
+        self.arrow_yellow_spin.setToolTip("Moves above the green threshold and up to this loss are yellow. Larger losses are red.")
         arrow_threshold_layout.addRow("Green through", self.arrow_green_spin)
         arrow_threshold_layout.addRow("Yellow through", self.arrow_yellow_spin)
+        arrow_threshold_action.setToolTip("Set the two evaluation-loss thresholds in pawns for Chess Potter Classic arrows.")
         arrow_threshold_action.setDefaultWidget(arrow_threshold_widget)
         self.stockfish_arrow_menu.addAction(arrow_threshold_action)
         self.arrow_green_spin.valueChanged.connect(
@@ -1780,7 +1788,11 @@ class MainWindow(QMainWindow):
             if not title and isinstance(action, QWidgetAction) and action.defaultWidget():
                 title = action.defaultWidget().accessibleName()
             title = title or menu.title().replace("&", "")
-            self._menu_help_panel.show_help(title, menu_help(action, menu), menu, root, action)
+            description = menu_help(action, menu)
+            if description:
+                self._menu_help_panel.show_help(title, description, menu, root, action)
+            else:
+                self._menu_help_panel.hide()
 
     def eventFilter(self, watched, event):
         # Sliders and token buttons are QWidgetActions, so their child widgets
@@ -2757,11 +2769,11 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(dialog)
         background = QCheckBox("Capture history in background")
         background.setChecked(self.config.get("checkpoint_background", False))
-        background.setToolTip("Save node checkpoints even when Analysis history is hidden. Open Analysis history later to browse them. This records available engine output without starting another search. Earlier milestones cannot be recovered after they have passed. History stays in memory for this app session.")
+        background.setToolTip("Keep capturing checkpoints while Analysis History is hidden. Capture uses the running search and begins at future milestones. Checkpoints are kept for this app session.")
         layout.addWidget(background)
         precise = QCheckBox("Use one engine thread for finer checkpoints (this session)")
         precise.setChecked(self.config.get("checkpoint_precise", False))
-        precise.setToolTip("Use one Stockfish thread on the next search. A slower search gives the engine more time to report distinct variations near 1M, 2M, 4M and later checkpoints. Capture uses reported output and may miss milestones between updates. This reduces analysis speed. Closing Chess Potter or choosing a setting in Engine → Threads turns this mode off.")
+        precise.setToolTip("Use one Stockfish thread while capturing history. This can produce checkpoints closer to the planned node counts and can slow analysis. Choosing a thread count turns this off.")
         layout.addWidget(precise)
         form = QFormLayout()
         minimum, maximum = QSpinBox(), QSpinBox()
@@ -2769,8 +2781,8 @@ class MainWindow(QMainWindow):
         maximum.setRange(1, 128)
         minimum.setValue(self.config.get("tactic_min_ply", 4))
         maximum.setValue(self.config.get("tactic_max_ply", 12))
-        minimum.setToolTip("Ignore tactics before this half-move. Ply 4 is the fourth move by either player, counting from the analyzed position.")
-        maximum.setToolTip("Stop looking after this half-move of each captured variation.")
+        minimum.setToolTip("First half-move to inspect in each line. Each move by White or Black counts as one ply.")
+        maximum.setToolTip("Last half-move to inspect in each line, counted from the analyzed position.")
         first_label = QLabel("First tactic ply")
         first_label.setToolTip(minimum.toolTip())
         last_label = QLabel("Last tactic ply")
@@ -4387,54 +4399,16 @@ class MainWindow(QMainWindow):
             self.analysis_detail_splitter.setSizes([max(100, total - 177), 170])
 
     def _show_board_guide(self):
+        from .board_guide import board_guide_html
+
         dialog = QDialog(self)
         dialog.setWindowTitle("Board symbols guide")
         layout = QVBoxLayout(dialog)
-        heading = QLabel("<h2>Read the board at a glance</h2>")
+        heading = QLabel("<h2>Board and analysis guide</h2>")
         layout.addWidget(heading)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        text = QLabel(
-            "<h3>Arrow layouts</h3>"
-            "<p>Find the presets under <b>Display → Board arrow layout</b>. The Lichess preset shows the "
-            "leading Stockfish move in pale blue with gray alternatives. Lichess · ranked numbers the arrows "
-            "from best to worst. Lichess · evaluation and Nibbler show Stockfish evaluations. "
-            "Nibbler · MultiPV shows the rank of every available line. In pair layouts, Stockfish shows its "
-            "evaluation and Maia and Leela show their ranks. A two-color arrow shows agreement.</p>"
-            "<h3>→ Stockfish arrows in Chess Potter Classic</h3>"
-            "<p>Blue is the top engine recommendation and gray arrows are other candidates. "
-            "Stockfish circles show a signed evaluation from White’s perspective, such as +2.63, "
-            "-0.04, or -M4 for Black to mate in four. Extreme scores show 9.99+ or -9.99-. "
-            "With candidate loss colors enabled, green, yellow and red show loss relative to the best move.</p>"
-            "<h3>① Numbered rods: Maia or Leela</h3>"
-            "<p>For Maia, <b>1 means the most likely human move</b> at the selected rating. "
-            "Only moves above 10% likelihood get rods. Their colors match Moves by Rating and identify "
-            "the moves, rather than their quality. When Leela board markers are active, the rods instead "
-            "show Leela candidate ranks. A circle number is never a percentage.</p>"
-            "<p>An arrow and rod may overlap when both engines suggest the same move.</p>"
-            "<h3>Squares and other markings</h3>"
-            "<p><b>Highlighted pair of squares:</b> the last move.<br>"
-            "<b>Gold outline:</b> the piece you selected.<br>"
-            "<b>Dark dot / ring:</b> a legal destination / capture for that piece.<br>"
-            "<b>Red king square:</b> the side to move is in check.<br>"
-            "<b>Faint brown arrow:</b> a saved continuation in the game tree.<br>"
-            "<b>Gold arrow / blue square:</b> your own annotation. Right-click a square to mark it; "
-            "right-drag between squares to draw an arrow. Repeat to remove it; Escape clears annotations.</p>"
-            "<h3>Scores, percentages and colors</h3>"
-            "<p><b>+1.00</b> favors White by roughly a pawn; <b>−1.00</b> favors Black. "
-            "Maia percentages predict <b>move choices</b>, not game wins. "
-            "The Blunder Meter uses green for best moves, yellow for OK moves, red for blunders "
-            "and gray for moves Stockfish has not evaluated. A likely human move can still be a blunder.</p>"
-            "<p>Leela W/D/L estimates wins, draws and losses for the selected side and rating matchup. "
-            "Maia's outcome rail shows White's expected score: win probability plus half the draw probability.</p>"
-            "<h3>Play or inspect a move</h3>"
-            "<p>When destination-click moves are enabled, click a marked destination to play it. "
-            "If several moves share a square, Stockfish takes priority, followed by the numbered rods, "
-            "then a recorded continuation. Select a piece first to choose manually.</p>"
-            "<p>Hover an analysis variation and scroll to explore its continuation on the preview board. "
-            "Moves by Rating compares human choices across ratings; Details → Calculate ratings selects "
-            "which ratings Maia computes.</p>"
-        )
+        text = QLabel(board_guide_html(self.board_arrow_actions, self.config["board_arrow_layout"]))
         text.setWordWrap(True)
         text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         text.setMargin(12)

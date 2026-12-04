@@ -70,10 +70,13 @@ class MaiaControls(QWidget):
         self._layout_mode = None
         settings = QPushButton("Stockfish settings")
         settings.clicked.connect(self.settings_requested)
+        settings.setToolTip("Choose an engine or change its profile and search options.")
         self.settings_button = settings
         top.addWidget(settings, 0, 0)
         self.leela = QCheckBox("Leela WDL")
+        self.leela.setToolTip("Show Leela’s estimated win, draw and loss for the selected matchup.")
         self.enabled = QCheckBox("Maia-3 79M")
+        self.enabled.setToolTip("Predict human move choices at the selected rating using the current position and recent moves.")
         self.enabled.setChecked(True)
         self.enabled.toggled.connect(self.enabled_changed)
         top.addWidget(self.enabled, 0, 1)
@@ -101,7 +104,7 @@ class MaiaControls(QWidget):
         self.all_moves.setToolTip("Show the listed Maia moves, ranked by probability, with available Stockfish evaluations.")
         self.details = QPushButton("▸ Details")
         self.details.setCheckable(True)
-        self.details.setToolTip("Show engine, GPU and tablebase information")
+        self.details.setToolTip("Show Maia’s rating range and inference device, plus engine and tablebase details.")
         self.details.toggled.connect(self._show_details)
         secondary = QHBoxLayout()
         secondary.setSpacing(8)
@@ -136,6 +139,8 @@ class MaiaControls(QWidget):
             control.setFixedSize(76, 32)
             for value in RATINGS:
                 control.addItem(str(value), value)
+        self.range_min.setToolTip("Lowest rating Maia will calculate for Moves by Rating.")
+        self.range_max.setToolTip("Highest rating Maia will calculate for Moves by Rating.")
         self.range_max.setCurrentIndex(len(RATINGS)-1)
         ranges.addWidget(self.range_min)
         between = QLabel("to")

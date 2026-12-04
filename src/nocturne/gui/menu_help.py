@@ -8,7 +8,9 @@ HELP = {
     'Import': 'Open a PGN file or import FEN and PGN text.',
     'Save / Export': 'Save to your library, export PGN, save Special Positions or export a board image.',
     'Copy': 'Copy the game as PGN or the current position as FEN.',
-    'Library': 'Browse saved games or open their folder.',
+    'Library': 'Browse saved games, Special Positions and bookmarks, or open the PGN folder.',
+    'Browse Special Positions': 'Open a game or position saved in the Special Positions folder.',
+    'Browse saved bookmarks': 'Find a marked position in your saved studies and jump to it.',
     'PGN tools': 'Edit notation or display the raw PGN tab.',
     'Navigate': 'Move to the beginning, end, previous move or next move.',
     'Variations': 'Navigate, promote or delete game variations.',
@@ -66,7 +68,7 @@ HELP = {
     'Always show five Stockfish rows': 'Reserve at least five candidate rows, even before their analysis arrives.',
     'Detailed analysis statistics': 'Display extra search statistics alongside engine analysis.',
     'Show selective depth (seldepth)': 'Show the deepest branch searched, alongside the normal search depth.',
-    'Wheel navigates game moves': 'Use the mouse wheel over the game moves area to move backward or forward through the game.',
+    'Wheel navigates game moves': 'Step through the game with the mouse wheel over the board or Game Moves.',
     'Wheel previews analysis moves': 'Use the mouse wheel over a variation to step through its continuation.',
     'Save analysis snapshots at node milestones': 'Keep engine results at configured node milestones for later comparison.',
     'Compare saved analysis snapshots': 'Compare engine results previously captured at different search sizes.',
@@ -104,8 +106,8 @@ HELP = {
     'Choose engine': 'Select the UCI engine used for Stockfish-style analysis.',
     'Choose Syzygy folder': 'Select local Syzygy tablebase files for endgame probing.',
     'Engine profiles and options': 'Manage engine executables and their UCI settings.',
-    'Auto-play engines from this position': 'Let the engine play both sides from here. Press F11 again to pause or resume. Use [ and ] to lower or raise the nodes per move.',
-    'Auto-evaluate entire line': 'Evaluate each position in the current line. Use Ctrl+[ and Ctrl+] to lower or raise the limit before starting.',
+    'Auto-play engines from this position': 'Let the engine play both sides from here. Run the command again to pause or resume. Use [ and ] to lower or raise the nodes per move.',
+    'Auto-evaluate entire line': 'Evaluate successive positions from here to the end of the selected line and open Analysis History. Choose its node limit under Engine → Search limits.',
     'Restart selected engine': 'Stop and reconnect the currently selected UCI engine.',
     'Enable local Maia predictions': 'Predict human move choices at the selected rating using the bundled Maia model.',
     'Expand all analysis lines': 'Show the full continuation for every candidate row.',
@@ -140,8 +142,10 @@ HELP.update({
     'Stockfish variation text size': 'Change the text size of engine variation lines to make them easier to read.',
     'Position bookmarks': 'Jump to a position you previously bookmarked in this study.',
     'Coordinates': 'Show file letters and rank numbers around the board.',
-    'Clocks': 'Show player clocks. Hiding them does not pause the game or change its time control.',
+    'Clocks': 'Show remaining time for both players when available, including clocks saved in imported PGNs.',
     'Analysis overlays': 'Show analysis move markers and evaluation overlays on the board.',
+    'Detailed clock format': 'Show hours and tenths of a second, or the original PGN clock text when available.',
+    'Move time graph': 'See how long each player spent per move on the current line. Hover a bar to preview its position, or click to jump there.',
     'Evaluation graph': 'Show the evaluation history graph. Click a point to visit its position.',
     'Move animations': 'Animate pieces as moves are played or navigated.',
     'Light appearance': 'Use the light interface color scheme instead of the dark scheme.',
@@ -166,18 +170,33 @@ def menu_help(action, menu):
     explicit = action.toolTip()
     if explicit and explicit != action.text():
         return explicit
-    base = re.sub(r'\s*\(\d+%?\)$', '', label).split(' · ')[0]
+    if label in HELP:
+        return HELP[label]
+    base = label.split(' · ', 1)[0]
+    if match := re.match(r'(MultiPV|Threads|Hash|Stockfish CPU budget) \(', base):
+        base = match[1]
     if base in HELP:
         return HELP[base]
     title = menu.title().replace('&', '')
-    context = title.split(' · ')[0]
+    context = title.split(' · ', 1)[0]
+    if match := re.match(r'(MultiPV|Threads|Hash|Stockfish CPU budget) \(', context):
+        context = match[1]
+    if label.startswith('Current device'):
+        return 'Shows the processor or GPU reported by the current Maia worker.'
     if 'Choose' in label and 'engine' in label.lower():
         return 'Choose and detect a UCI engine first so Chess Potter can discover its supported search settings.'
     if context.startswith('MultiPV'):
         return ('Enter a custom number of candidate lines to search.' if label == 'Custom' else
                 f'Search {label} candidate lines at once. More lines spread the search effort across more moves.')
     if context in ('Threads', 'Hash'):
-        return f'Apply {label} for engine {context.lower()}. ' + HELP[context]
+        if label == 'Custom':
+            return ('Enter the maximum hash size in MB.' if context == 'Hash'
+                    else 'Enter a custom number of engine search threads.')
+        if label.startswith('Engine default'):
+            return f'Remove the saved override and use the engine’s default {context.lower()}.'
+        if context == 'Hash':
+            return f'Allow up to {label} for the engine’s position cache, subject to available RAM.'
+        return f'Use {label} CPU search threads.'
     if 'blitz rating' in title:
         return f'Predict human move choices for a {label} Elo player against an equally rated opponent.'
     if context == 'Active engine':
@@ -187,6 +206,8 @@ def menu_help(action, menu):
     if action.menu():
         return f'Open {label} settings and choices.'
     if 'node' in title.lower():
+        if base == 'Reset to default':
+            return f'Restore the default node limit for {context.lower()}.'
         if label == 'Custom':
             return f'Enter a custom node count for {context.lower()}. Nodes count positions searched; larger values usually take longer.'
         if label.startswith('Unlimited'):
@@ -198,6 +219,4 @@ def menu_help(action, menu):
         return f'Filter Lichess games by time control: {label}.'
     if label.startswith('Execute candidate '):
         return f'Play the first move of engine candidate {label.rsplit(" ", 1)[-1]}.'
-    if action.isCheckable():
-        return f'Turn this option on or off: {label}. Checked means enabled.'
-    return f'{label}. This command is in {title or "the current menu"}.'
+    return ""

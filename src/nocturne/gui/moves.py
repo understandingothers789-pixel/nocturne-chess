@@ -166,7 +166,7 @@ class MoveText(QTextBrowser):
         self._book_departure = book_departure
         self._book_departures = departures
         self.viewport().setToolTip(
-            "Click a move to play to it. Scroll farther down the line, then right-click to open the previewed position."
+            "Hover to preview a move or click to play up to it. With wheel previews enabled, scroll farther ahead and right-click to open the previewed position."
             if self.candidate_rank is not None else ""
         )
         if self.candidate_rank is not None:

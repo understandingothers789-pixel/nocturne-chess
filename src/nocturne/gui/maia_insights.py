@@ -202,7 +202,7 @@ CATEGORY_NAMES = {"best": "Best moves", "ok": "OK moves", "blunder": "Blunders",
 CATEGORY_COLORS = {"best": "#1a9850", "ok": "#fee08b", "blunder": "#d73027", "unknown": "#526171"}
 METHOD_NOTE = ("Maia likelihood grouped by loss from the best exact searched Stockfish move.\n"
                "Best: 0–50 cp · OK: over 50–150 cp · Blunder: over 150 cp.\n"
-               "Unsearched, bound-only and mate comparisons stay grey.\n"
+               "Grey marks moves without a comparable score. When there is a known blunder, other unsearched moves may be counted as inferred blunders.\n"
                "Percentages use the full Maia policy, without rescaling partial coverage to 100%.")
 
 
@@ -353,7 +353,13 @@ class BlunderMeter(InsightCard):
         inferred = sum(d["probability"] for d in assessments.values() if d.get("inferred"))
         if inferred:
             self.coverage.setText(f"{coverage - inferred:.1%} evaluated · {inferred:.1%} inferred")
-        self.coverage.setToolTip(f"{coverage - inferred:.1%} evaluated; {inferred:.1%} inferred as blunders because an assessed blunder is present.")
+            coverage_tip = (f"Stockfish evaluated {coverage - inferred:.1%} of Maia’s predicted choices. "
+                            f"Another {inferred:.1%} was counted as inferred blunders.")
+        elif assessments:
+            coverage_tip = f"Stockfish evaluated moves accounting for {coverage:.1%} of Maia’s predicted choices."
+        else:
+            coverage_tip = ""
+        self.coverage.setToolTip(coverage_tip)
         selected = self.move.currentData() if getattr(self, "_position_key", None) == position_key else None
         self._position_key = position_key
         choices = sorted(assessments, key=lambda uci: -assessments[uci]["probability"])
@@ -466,7 +472,7 @@ class MaiaInsights(QScrollArea):
         self.rating_chip = QLabel("1800")
         self.rating_chip.setObjectName("sectionNumber")
         self.rating_chip.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        self.rating_chip.setToolTip("The five curves are the most likely moves at this selected rating. Changing the rating can change which moves are plotted. Each curve shows its move across all calculated ratings. Opponent has the same rating.")
+        self.rating_chip.setToolTip("The selected rating determines which five moves are plotted. Each curve follows one move across the calculated rating range.")
         trends.heading.addWidget(self.rating_chip)
         self.chart = RatingChart()
         self.chart.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -565,7 +571,7 @@ class MaiaInsights(QScrollArea):
             assessments, names = cached
             if policy and lines:
                 self.blunder.set_data(assessments, names, position)
-                self.blunder.setToolTip("")
+                self.blunder.setToolTip(METHOD_NOTE)
             elif getattr(self.blunder, "_data_signature", None):
                 self.blunder.setToolTip("Showing the previous results while analysis loads for this position.")
             return assessments
@@ -597,7 +603,7 @@ class MaiaInsights(QScrollArea):
         ready = bool(policy and lines)
         if ready or not getattr(self.blunder, "_data_signature", None):
             self.blunder.set_data(assessments, names, key[0])
-            self.blunder.setToolTip("")
+            self.blunder.setToolTip(METHOD_NOTE)
         else:
             self.blunder.setToolTip("Showing the previous results while analysis loads for this position.")
         return assessments

@@ -254,7 +254,7 @@ class LeelaPanel(QWidget):
         form.addRow('DirectML GPU index', self.device)
         tips = [
             (self.workload, self.workload, 'Low: batch at most 4, one search thread, at most 500 nodes/s. Minimal: batch 1, one thread, at most 100 nodes/s. Lower custom speed limits remain effective. These limit average work, not peak GPU watts; loading the network can still cause a spike.'),
-            (self.speed_limit, self.speed_limit, 'Limit Leela’s average search speed to reduce GPU work. Zero means Unlimited. Default: 256 nodes/s. Increase it for faster analysis or lower it to reduce GPU work. Unlimited permits the engine’s full speed; a higher limit cannot guarantee higher hardware throughput. This is not an exact GPU percentage or a hardware power limit. Short timed searches will analyze fewer positions; node-limited searches take longer. Applies when the value changes. Maia is controlled separately.'),
+            (self.speed_limit, self.speed_limit, 'Cap Leela’s average nodes per second to reduce GPU work. A lower cap gives timed searches fewer nodes and makes node-limited searches take longer. Zero removes the cap.'),
             (side_row, self.side, 'Choose the side whose win, draw and loss chances are shown and which receives the rating advantage.'),
             (self.rating, self.rating, 'Set the rating of the selected side for Leela’s matchup model.'),
             (self.opponent, self.opponent, 'Set the opponent’s rating; changing it updates the rating advantage.'),
@@ -265,14 +265,14 @@ class LeelaPanel(QWidget):
             (self.gpu_info, self.gpu_info, 'Shows the GPU backend and selected adapter used for Leela analysis.'),
             (self.device, self.device, 'Choose the DirectML GPU adapter index when automatic GPU selection is off.'),
         ]
-        for field, _widget, tip in tips:
+        for field, widget, tip in tips:
+            widget.setToolTip(tip)
             label = form.labelForField(field)
             if label:
                 label.setToolTip(tip)
         self.time_enabled.setToolTip('Enable the time limit. When both limits are enabled, the first reached stops the search.')
         self.nodes_enabled.setToolTip('Enable the node limit. When both limits are enabled, the first reached stops the search.')
         self.auto_gpu.setToolTip('Automatically select a discrete GPU, preferring Radeon when available.')
-        limit_note.setToolTip(limit_note.text())
         layout.addWidget(settings)
         settings.hide()
         details.toggled.connect(settings.setVisible)

@@ -246,6 +246,7 @@ class CandidatePanel(QWidget):
         expand_button.setArrowType(Qt.ArrowType.UpArrow if rank in self.expanded_ranks
                                    else Qt.ArrowType.DownArrow)
         expand_button.setAccessibleName(f"Expand candidate {rank} full principal variation")
+        expand_button.setToolTip("Show the full variation.")
         self._style_expander(expand_button)
         expand_button.clicked.connect(lambda checked=False, r=rank: self.toggle_expansion(r))
         pv_layout.addWidget(moves, 0, 0)
@@ -657,6 +658,7 @@ class CandidatePanel(QWidget):
                 f"Collapse candidate {rank} principal variation" if rank in self.expanded_ranks
                 else f"Expand candidate {rank} full principal variation"
             )
+            button.setToolTip("Collapse to one row." if rank in self.expanded_ranks else "Show the full variation.")
             button.setVisible(not self.expanded)
         self._refresh_expander(rank)
 
@@ -707,7 +709,7 @@ class CandidatePanel(QWidget):
             ("Insert line", "insert", "Add the displayed moves as a variation and go to the last move."),
             ("Unpin line" if pinned else "Pin line", "pin",
              "Resume live updates in this row." if pinned else
-             "Freeze this row at its current score and moves. Stockfish keeps searching."),
+             "Keep this row’s current score and moves visible while the engine continues searching."),
             ("Copy PGN (this line)", "pgn", "Copy a PGN starting at this position with just this continuation."),
             ("Copy SAN (this line)", "san", "Copy standard chess notation, such as Nf3 or O-O."),
             ("Copy UCI (this line)", "uci", "Copy engine coordinates, such as g1f3 or e7e8q."),
@@ -715,7 +717,7 @@ class CandidatePanel(QWidget):
              "Use Analysis → Analyze all legal moves again to clear it."),
         ):
             if action == "pin" and (self.checkpoint or rank in self.retained_lines):
-                tip = "This saved line is already a snapshot."
+                tip = "This earlier line already has a fixed score and continuation."
             item = menu.addAction(title)
             item.setData(action)
             item.setToolTip(tip)

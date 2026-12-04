@@ -84,7 +84,7 @@ class OpeningExplorer(QWidget):
         self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         header.addWidget(self.title, 1)
         self.filters_button = QPushButton("Filters")
-        self.filters_button.setToolTip("Filter opening statistics by month and, for Lichess players, rating band.")
+        self.filters_button.setToolTip("Choose a month range for Lichess. The Players database also supports rating filters.")
         self.filters_button.setAccessibleName("Opening explorer filters")
         self.filters_button.clicked.connect(self.filters_requested)
         self.games_button = QPushButton("Games")
@@ -94,7 +94,7 @@ class OpeningExplorer(QWidget):
         self.lichess_button = QPushButton("↗")
         self.lichess_button.setFixedWidth(36)
         self.lichess_button.setAccessibleName("Open on Lichess")
-        self.lichess_button.setToolTip("Open the current game and its moves on the Lichess analysis board.")
+        self.lichess_button.setToolTip("Open Lichess at the current position. When the game needs a shorter link, the full PGN is copied to the clipboard.")
         self.lichess_button.clicked.connect(self._open_lichess)
         for button in (self.filters_button, self.games_button, self.lichess_button):
             button.hide()

@@ -306,6 +306,9 @@ class GuiTests(unittest.TestCase):
         menu = QMenu("MultiPV (4)", window)
         choice = menu.addAction("8")
         self.assertIn("8 candidate lines", menu_help(choice, menu))
+        menu.setTitle("Hash (4096 MB)")
+        self.assertIn("position cache", menu_help(menu.addAction("8192 MB"), menu))
+        self.assertIn("CPU fallback", menu_help(menu.addAction("Auto · GPU when available"), menu))
         menu.deleteLater()
         root.close()
         self.app.processEvents()
@@ -338,8 +341,14 @@ class GuiTests(unittest.TestCase):
         self.assertIsNotNone(scroll)
         text = scroll.findChild(QLabel).text()
         self.assertIn("10%", text)
-        self.assertIn("Leela candidate ranks", text)
-        self.assertIn("A circle number is never a percentage", text)
+        self.assertIn("Leela ranks", text)
+        self.assertIn("0–100 scale", text)
+        self.assertIn("Keep moves in place", text)
+        self.assertIn("Move time graph", text)
+        for key, action in window.board_arrow_actions.items():
+            self.assertIn(action.text(), text)
+            if key == window.config["board_arrow_layout"]:
+                self.assertIn(f"{action.text()}</b> · selected", text)
 
     def test_maia_range_updates_requests_chart_and_selected_rating(self):
         from nocturne.settings import normalize
@@ -1679,7 +1688,7 @@ class GuiTests(unittest.TestCase):
                          [1, 1, 1])
         button = panel.expand_buttons[1]
         self.assertTrue(button.isVisible())
-        self.assertEqual(button.toolTip(), "")
+        self.assertEqual(button.toolTip(), "Show the full variation.")
         self.assertEqual(button.arrowType(), Qt.ArrowType.DownArrow)
         fen, node = self.window.game.board.fen(), self.window.game.current_node
 
@@ -1692,6 +1701,7 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(panel.rows[2][2]._reserved_lines, 1)
         self.assertEqual(panel.rows[3][2]._reserved_lines, 1)
         self.assertEqual(button.arrowType(), Qt.ArrowType.UpArrow)
+        self.assertEqual(button.toolTip(), "Collapse to one row.")
         last = moves.document().find("Ng8", moves.document().characterCount() - 1,
                                     QTextDocument.FindFlag.FindBackward)
         self.assertFalse(last.isNull())

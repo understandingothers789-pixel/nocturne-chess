@@ -106,6 +106,7 @@ class EvaluationBar(QWidget):
         super().__init__(parent)
         self.setFixedWidth(25)
         self.setAccessibleName("Board evaluation bar")
+        self.setToolTip("Stockfish’s evaluation of the position. A larger white or black segment indicates an advantage for that side.")
         self.score: int | None = None
         self.flipped = False
         self.light = False
