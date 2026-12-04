@@ -1,5 +1,6 @@
 name: Build and publish Windows 234
 on:
+  workflow_dispatch:
   push:
     branches: [publish/234-download]
 jobs:
