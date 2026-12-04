@@ -101,9 +101,11 @@ class MoveText(QTextBrowser):
         self.cancel_preview()
         super().hideEvent(event)
 
-    def can_open_wheel_preview(self):
-        return (self.candidate_rank is not None and self.wheel_preview_ply is not None
-                and self.wheel_preview_ply > max(1, self._last_pointer_hovered or 0))
+    def preview_jump_ply(self):
+        """Return the half-move currently previewed beyond the first move."""
+        if self.candidate_rank is not None and self._hovered is not None and self._hovered > 1:
+            return self._hovered
+        return None
 
     def has_moves(self):
         return any(index is not None for _, index in self._items)
@@ -124,9 +126,10 @@ class MoveText(QTextBrowser):
         if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.RightButton:
             # The native context-menu event can arrive on release, after Qt
             # changes focus and the displayed preview gets cleared.
-            self._opened_on_right_press = self.can_open_wheel_preview()
+            ply = self.preview_jump_ply()
+            self._opened_on_right_press = ply is not None
             if self._opened_on_right_press:
-                self._click(QUrl(f"move:{self.wheel_preview_ply}"))
+                self._click(QUrl(f"move:{ply}"))
                 event.accept()
                 return True
         if (event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.RightButton
@@ -138,8 +141,8 @@ class MoveText(QTextBrowser):
                 self._opened_on_right_press = False
                 event.accept()
                 return True
-            if self.can_open_wheel_preview():
-                self._click(QUrl(f"move:{self.wheel_preview_ply}"))
+            if (ply := self.preview_jump_ply()) is not None:
+                self._click(QUrl(f"move:{ply}"))
                 event.accept()
                 return True
         if event.type() == QEvent.Type.ToolTip and (tip := self.depth_tooltip(event.pos())):
@@ -190,7 +193,7 @@ class MoveText(QTextBrowser):
         self._book_departure = book_departure
         self._book_departures = departures
         self.viewport().setToolTip(
-            "Click a move to play to it.\nScroll ahead, then right-click to open the previewed position."
+            "Click a move to play to it.\nHover or scroll ahead, then right-click to open the preview."
             if self.candidate_rank is not None else ""
         )
         if self.candidate_rank is not None:

@@ -311,7 +311,7 @@ class LeelaPanel(QWidget):
         self.leave_timer = QTimer(self)
         self.leave_timer.setSingleShot(True)
         self.leave_timer.setInterval(140)
-        self.leave_timer.timeout.connect(self.preview_end)
+        self.leave_timer.timeout.connect(self._finish_preview)
         row = QHBoxLayout()
         retry = QPushButton('Retry setup')
         retry.clicked.connect(self.setup)
@@ -628,6 +628,8 @@ class LeelaPanel(QWidget):
                 self.variations.addWidget(frame)
                 self.rows[rank] = (moves, badge, frame)
             moves, badge, frame = self.rows[rank]
+            if moves.preview_jump_ply() is not None and self._displayed_pvs.get(rank) != info['pv']:
+                continue
             frame.show()
             frame_style = 'background: ' + colors['soft'] + ';' if rank % 2 == 0 else ''
             if frame.styleSheet() != frame_style:
@@ -672,6 +674,11 @@ class LeelaPanel(QWidget):
         self.leave_timer.stop()
         if pv := self._displayed_pv(rank):
             self.preview.emit(pv, ply)
+
+    def _finish_preview(self):
+        self.preview_end.emit()
+        if any(self._displayed_pvs.get(rank) != info['pv'] for rank, info in self.lines.items()):
+            self._render()
 
     def stop(self):
         self.follow_stockfish = False

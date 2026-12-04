@@ -439,7 +439,7 @@ class GuiTests(unittest.TestCase):
         stockfish = window.candidates.rows[3][2]
         leela, badge, _ = panel.rows[1]
         for source, point, expected in (
-            (stockfish.viewport(), stockfish.viewport().rect().center(), "Scroll ahead"),
+            (stockfish.viewport(), stockfish.viewport().rect().center(), "right-click to open"),
             (badge, badge.rect().center(), "Win / draw / loss"),
             (window.maia_controls.settings_button, window.maia_controls.settings_button.rect().center(),
              "Choose an engine"),
@@ -1493,7 +1493,7 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(popup.isVisible())
         self.assertFalse(panel.pending)
 
-    def test_right_click_only_opens_a_deeper_wheel_preview(self):
+    def test_right_click_keeps_first_move_menu_and_opens_scrolled_preview(self):
         from PySide6.QtGui import QContextMenuEvent
 
         self._three_pvs()
@@ -1529,6 +1529,26 @@ class GuiTests(unittest.TestCase):
         self.assertIsNone(window.board_view.preview_board)
         self.assertFalse(window._analysis_enabled)
 
+    def test_right_click_opens_preview_from_hover_or_backwards_scroll(self):
+        window = self.window
+        window._set_cursor_preview(True)
+        for word, wheel_back in (("Nf6", False), ("Nf3", True)):
+            with self.subTest(wheel_back=wheel_back):
+                self._three_pvs()
+                view = window.candidates.rows[3][2]
+                self._hover_word(view, word)
+                cursor = view.document().find(word)
+                cursor.setPosition(cursor.selectionStart() + 1)
+                point = view.cursorRect(cursor).center()
+                if wheel_back:
+                    self._wheel(view.viewport(), 120, point=point)
+                self.assertEqual(view.preview_jump_ply(), 2)
+                self.assertIn("Right-click line to open", window.hover_preview.caption.text())
+                preview_fen = window.hover_preview.board.display_board.fen()
+                QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, pos=point)
+                self.assertEqual(window.game.board.fen(), preview_fen)
+                self.assertEqual(window.game.sans, ["e4", "e5", "Nc3", "Nf6"])
+
     def test_right_click_opens_deeper_leela_preview_after_stop(self):
         window = self.window
         self._analysis_game("1. e4 e5 *")
@@ -1554,6 +1574,10 @@ class GuiTests(unittest.TestCase):
         self._wheel(view.viewport(), -120)
         self.assertEqual(view.wheel_preview_ply, 2)
         self.assertTrue(window.hover_preview.isVisible())
+        self.assertIn("Right-click line to open", window.hover_preview.caption.text())
+        panel.lines[1] |= {"pv": ["g1f3", "b8c6"], "san": ["Nf3", "Nc6"]}
+        panel._render()
+        self.assertEqual(panel._displayed_pv(1), ["b1c3", "g8f6"])
         preview_fen = window.hover_preview.board.display_board.fen()
         QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, pos=point)
         self.assertEqual(window.game.board.fen(), preview_fen)

@@ -912,9 +912,10 @@ moving pieces or using the engine. Service availability and data coverage vary.
   where supplied. Scores and WDL are oriented to White. No cp-to-probability or
   Leela policy/visit statistics are invented. The evaluation bar uses a display
   scaling curve, not a claimed win probability.
-- After scrolling farther down an engine line, right-click the line to open the
-  previewed position. At the first move or without a deeper wheel preview,
-  right-click opens the usual Stockfish menu. Left-click opens the clicked move.
+- When a Stockfish or Leela preview shows the second move or later, right-click
+  the line to open the position shown. Hover a move or use the wheel to choose
+  the preview. At the first move or with no preview, right-click opens the usual
+  line menu. Left-click opens the clicked move.
 - Hover a PV/history move to preview its position. Leaving restores the live board
   without moving the analyzed position. Click a PV move to insert its prefix;
   right-click a line for **Insert line**, **Pin line**, **Copy SAN/UCI**, or

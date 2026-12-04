@@ -2271,7 +2271,7 @@ class MainWindow(QMainWindow):
             self._end_preview("candidate")
             return
         caption = f"Candidate preview · ply {ply}"
-        if self.candidates.rows[rank][2].can_open_wheel_preview():
+        if self.candidates.rows[rank][2].preview_jump_ply() == ply:
             caption += " · Right-click line to open"
         self._show_move_preview("candidate", positions[ply], caption=caption)
 
@@ -2411,7 +2411,10 @@ class MainWindow(QMainWindow):
                 board.push(board.parse_uci(text))
         except ValueError:
             return
-        self._show_move_preview('leela', board, caption=f'Leela preview · ply {ply}')
+        caption = f'Leela preview · ply {ply}'
+        if ply > 1:
+            caption += ' · Right-click line to open'
+        self._show_move_preview('leela', board, caption=caption)
 
     def _insert_leela(self, pv):
         board = self.game.board.copy()
