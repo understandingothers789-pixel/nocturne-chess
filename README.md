@@ -23,6 +23,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Chess Potter Analysis 0.5.7.234 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.234/ChessPotterAnalysis-0.5.7.234-Windows-x64-unsigned.zip?download=1).** Adds visible left and right arrows and tooltips to the tab scrolling buttons. Windows tests and packaged startup checks passed.
+
 **[Download Chess Potter Analysis 0.5.7.233 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.233/ChessPotterAnalysis-0.5.7.233-Windows-x64-unsigned.zip?download=1).** Fixes Lichess analysis links for longer games and copies the full PGN when a shorter link is needed. Windows explorer tests and packaged startup checks passed.
 
 **[Download Chess Potter Analysis 0.5.7.232 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.232/ChessPotterAnalysis-0.5.7.232-Windows-x64-unsigned.zip?download=1).** Prevents blank PGNs from creating studies while preserving FEN position imports. Focused Windows tests and packaged startup checks passed.
