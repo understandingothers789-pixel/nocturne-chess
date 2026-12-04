@@ -2,7 +2,7 @@
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionTab, QStylePainter, QTabBar, QWidget
+from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionTab, QStylePainter, QTabBar, QToolButton, QWidget
 
 from .theme import palette
 
@@ -13,6 +13,15 @@ class StudyTabBar(QTabBar):
         self.setObjectName("studyTabs")
         self._drag_index = -1
         self.tabMoved.connect(self._moved)
+    def showEvent(self, event):
+        super().showEvent(event)
+        for button in self.findChildren(QToolButton):
+            if button.arrowType() == Qt.ArrowType.LeftArrow:
+                button.setToolTip("Scroll tabs left")
+                button.setAccessibleName("Scroll tabs left")
+            elif button.arrowType() == Qt.ArrowType.RightArrow:
+                button.setToolTip("Scroll tabs right")
+                button.setAccessibleName("Scroll tabs right")
 
     def _moved(self, source, destination):
         if self._drag_index == source:

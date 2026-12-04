@@ -78,6 +78,8 @@ def stylesheet(light: bool = False) -> str:
         c[key] for key in ("hover", "pressed", "selection", "selected_text", "primary",
                           "primary_text", "primary_hover", "scroll"))
     check_icon = (ASSETS / ("check-light.svg" if light else "check-dark.svg")).as_posix()
+    tab_left = (ASSETS / ("tab-left-light.svg" if light else "tab-left-dark.svg")).as_posix()
+    tab_right = (ASSETS / ("tab-right-light.svg" if light else "tab-right-dark.svg")).as_posix()
     return f"""
     QWidget {{ background: transparent; color: {text}; font-family: 'Segoe UI', 'Inter', sans-serif; font-size: 13px; }}
     QMainWindow, QDialog {{ background: {bg}; }}
@@ -125,6 +127,9 @@ def stylesheet(light: bool = False) -> str:
         border-top-right-radius: 8px; padding: 10px 14px; }}
     QTabBar#studyTabs::tab:selected {{ background: {panel}; color: {text}; border-bottom-color: {accent}; }}
     QTabBar#studyTabs::tab:!selected:hover {{ background: {raised}; }}
+    QTabBar#studyTabs QToolButton {{ padding: 0; min-width: 19px; }}
+    QTabBar#studyTabs QToolButton::left-arrow {{ image: url("{tab_left}"); width: 16px; height: 16px; }}
+    QTabBar#studyTabs QToolButton::right-arrow {{ image: url("{tab_right}"); width: 16px; height: 16px; }}
     QTableWidget, QListWidget {{ background: transparent; border: none; gridline-color: {border}; outline: none; }}
     QTableWidget::item, QListWidget::item {{ padding: 8px; border-radius: 5px; }}
     QTableWidget::item:selected, QListWidget::item:selected {{ background: {selection}; color: {selected_text}; }}
