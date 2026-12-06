@@ -506,6 +506,9 @@ class CandidatePanel(QWidget):
         label = self.maia_labels.get(rank)
         if label is None:
             return
+        if not self.maia_enabled:
+            label.hide()
+            return
         pv = (self.display_line(rank) or {}).get("pv", [])
         probability = self.maia_policy.get(pv[0]) if pv else None
         colors = palette(self.light)
@@ -514,7 +517,7 @@ class CandidatePanel(QWidget):
                  "font-weight: 600; padding: 3px 5px;")
         if label.styleSheet() != style:
             label.setStyleSheet(style)
-        label.setVisible(self.maia_enabled and bool(pv))
+        label.setVisible(bool(pv))
         label.setText(percentage(probability) if pv else "")
         label.setToolTip(f"Maia-3 79M · {self.maia_rating} vs {self.maia_rating} Lichess blitz\n"
                          + (f"{pv[0]}: {probability * 100:.8g}% predicted likelihood" if probability is not None

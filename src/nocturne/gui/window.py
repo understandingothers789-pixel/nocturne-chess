@@ -1256,7 +1256,8 @@ class MainWindow(QMainWindow):
         move(dev, snapshots, ['Save analysis snapshots at node milestones', 'Compare saved analysis snapshots…'])
         group(display, 'Layout', ['Maia panels on the right', 'Arrange panels', 'Reset layout',
                                  'Classic Nibbler layout', 'Analysis on the left'])
-        group(display, 'Appearance', ['Coordinates', 'Clocks', 'Detailed clock format', 'Move animations', 'Light appearance', 'Board appearance…'])
+        group(display, 'Appearance', ['Coordinates', 'Clocks', 'Detailed clock format', 'Move time graph…',
+                                      'Move animations', 'Light appearance', 'Board appearance…'])
         group(display, 'Board overlays', ['Analysis overlays', 'Show saved continuation arrows', 'Stockfish arrows by eval loss'])
         analysis_display = group(display, 'Analysis display', ['Stockfish variation text size',
             'Always show five Stockfish rows', 'Detailed analysis statistics', 'Show selective depth (seldepth)'])
@@ -2982,6 +2983,8 @@ class MainWindow(QMainWindow):
             "profile": context.get("profile", ""),
             "options": dict(context.get("options", {})),
         }
+        if type(context.get("multipv")) is int and context["multipv"] > 0:
+            node.analysis["search_multipv"] = context["multipv"]
         lines = context.get("lines") or context.get("exact_lines")
         if lines:
             node.analysis["multipv_lines"] = [
@@ -5271,12 +5274,12 @@ class MainWindow(QMainWindow):
             if first.count("/") == 7:
                 games = [Game(text)]
             else:
-                from ..core.notation import read_pgns, write_pgn
+                from ..core.notation import read_pgns
 
                 parsed_games = read_pgns(text)
                 if any(not game.edges and "FEN" not in game.headers for game in parsed_games):
                     raise ValueError("The PGN has no moves. Paste a game or a FEN position to import.")
-                games = [Game.from_pgn(write_pgn(parsed)) for parsed in parsed_games]
+                games = [Game.from_parsed_pgn(parsed) for parsed in parsed_games]
         except ValueError as exc:
             self._error("Cannot import", str(exc))
             return False

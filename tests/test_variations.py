@@ -54,6 +54,54 @@ class VariationTests(unittest.TestCase):
         self.assertEqual(len(oracle.variations), 2)
         self.assertEqual(len(oracle.variations[1].variations), 2)
 
+    def test_exported_evaluations_roundtrip_each_analyzed_position_and_variation(self):
+        game = Game.from_pgn("1.e4 (1.d4 d5) e5 2.Nf3 *")
+        root, e4, e5, _ = game._line_nodes
+        d4 = next(i for i, node in enumerate(game.nodes) if node.san == "d4")
+        game.evaluations.update({0: 25, 1: -40, 2: 115})
+        game.nodes[root].analysis = {"depth": 18}
+        game.nodes[e4].comment = "A note."
+        game.nodes[e4].analysis = {"depth": 22, "nodes": 64000000, "search_multipv": 5}
+        game.nodes[e5].analysis = {"depth": 25}
+        game.nodes[d4].evaluation = -29997
+        game.nodes[d4].analysis = {"score_type": "mate", "white_value": -3, "depth": 19}
+        before = [node.comment for node in game.nodes]
+
+        exported = game.pgn()
+        self.assertIn("[%eval 0.25,18]", exported)
+        self.assertIn("[%eval -0.40,22]", exported)
+        self.assertIn("[%nodes 64000000]", exported)
+        self.assertIn("[%multipv 5]", exported)
+        self.assertIn("[%eval 1.15,25]", exported)
+        self.assertIn("[%eval #-3,19]", exported)
+        self.assertEqual(before, [node.comment for node in game.nodes])
+        restored = Game.from_pgn(exported)
+        self.assertEqual(restored.evaluations, {0: 25, 1: -40, 2: 115})
+        self.assertIsNone(restored.nodes[restored.current_node].evaluation)
+        self.assertEqual(restored.pgn().count("[%eval"), 4)
+        self.assertIn("[%eval -0.40,22]", restored.pgn())
+        self.assertEqual(restored.nodes[restored._line_nodes[1]].analysis["nodes"], 64000000)
+        self.assertEqual(restored.nodes[restored._line_nodes[1]].analysis["search_multipv"], 5)
+        self.assertEqual(restored.pgn().count("[%nodes"), 1)
+        self.assertEqual(restored.pgn().count("[%multipv"), 1)
+        self.assertIn("[%eval #-3,19]", restored.pgn())
+
+        restored.evaluations[1] = 27
+        restored.nodes[restored._line_nodes[1]].analysis = {"depth": 30, "nodes": 72000000}
+        reanalyzed = restored.pgn()
+        self.assertIn("[%eval 0.27,30] [%nodes 72000000]", reanalyzed)
+        self.assertNotIn("64000000", reanalyzed)
+        self.assertNotIn("[%multipv", reanalyzed)
+
+    def test_pgn_tree_stops_at_automatic_repetition_and_allows_sibling(self):
+        repeated = "1.Nf3 Nf6 2.Ng1 Ng8 3.Nf3 Nf6 4.Ng1 Ng8 5.Nf3 Nf6 6.Ng1 Ng8 7.Nf3 Nf6 8.Ng1 Ng8"
+        game = Game.from_pgn(repeated + " (8...e6 9.d4) 1/2-1/2")
+        self.assertEqual(game.outcome.reason, "Fivefold repetition")
+        alternative = next(index for index, node in enumerate(game.nodes) if node.san == "d4")
+        game.select_node(alternative)
+        self.assertIsNone(game.outcome)
+        with self.assertRaisesRegex(ValueError, "Illegal variation move"):
+            Game.from_pgn(repeated + " 9.d4 *")
     def test_json_preserves_branches_selected_cursor_and_promotion_order(self):
         game, original = self.study()
         game.evaluations[game.cursor] = 27

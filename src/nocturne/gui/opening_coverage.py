@@ -4,7 +4,7 @@ import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from ..core.rules import Board
+from ..core.rules import Board, native
 from ..explorer import CACHE_AGE, RATINGS, SPEEDS, ExplorerCache, ExplorerQuery, rating_groups, valid_explorer_month
 from .explorer_client import ExplorerClient
 
@@ -102,15 +102,12 @@ class OpeningCoverage(QObject):
         self.game = game
         self.items = []
         board = Board(game.initial_fen)
-        for node_id in game._line_nodes:
-            if node_id:
-                board.push(game.nodes[node_id].move)
-            if board.chess960:
-                self.message = "Opening coverage is available for standard chess."
-                self.changed.emit()
-                return
-            self.items.append((node_id, ExplorerQuery(board.fen(), source, speed, rating, since, until, groups)))
-        query = self.items[0][1]
+        if board.chess960:
+            self.message = "Opening coverage is available for standard chess."
+            self.changed.emit()
+            return
+        position = board.native
+        query = ExplorerQuery(board.fen(), source, speed, rating, since, until, groups)
         self.source_label = self._label(query)
         self.record_key = dict(source=source, speed=speed if source == "lichess" else "all",
                                rating=rating if source == "lichess" else 0, initial_fen=game.initial_fen,
@@ -123,11 +120,15 @@ class OpeningCoverage(QObject):
         if not force:
             for record in reversed(self._records(game)):
                 if all(record[k] == value for k, value in self.record_key.items()):
-                    self.departure = (self.items[record["departure"]][0]
-                                      if record["departure"] is not None else None)
+                    ply = record["departure"]
+                    self.departure = game._line_nodes[ply] if ply is not None else None
                     self.message = record["message"]
                     self.changed.emit()
                     return
+        self.items.append((0, query))
+        for node_id in game._line_nodes[1:]:
+            position.push(native(game.nodes[node_id].move))
+            self.items.append((node_id, ExplorerQuery(position.fen(), source, speed, rating, since, until, groups)))
         self.running = True
         self._next()
 
@@ -166,7 +167,7 @@ class OpeningCoverage(QObject):
         self.client.load(self.items[self.index][1])
 
     def _result(self, key, data, origin):
-        if not self.running or key != self.items[self.index][1].key:
+        if not self.running or self.index >= len(self.items) or key != self.items[self.index][1].key:
             return
         cloud = self.record_key["source"] == "chessdb"
         count = data.get("total")

@@ -9,6 +9,11 @@ from .board import Board, KING, PAWN, PIECE_CHARS, START_FEN, Move, square_name
 
 
 _PGN_RESULT = r"(?:1-0|0-1|1/2-1/2|\*)"
+PGN_EVALUATION = re.compile(r"\[%eval\s+(#[+-]?\d{1,9}|[+-]?\d{0,10}\.\d{1,6}|[+-]?\d{1,10}\.?)(?:,\s*(\d{1,9}))?\s*\]")
+PGN_SEARCH_FIELDS = (
+    ("nodes", "nodes", re.compile(r"\[%nodes\s+(\d{1,20})\s*\]"), 0),
+    ("multipv", "search_multipv", re.compile(r"\[%multipv\s+(\d{1,9})\s*\]"), 1),
+)
 _COMPACT_SAN = (
     r"(?:[O0]-[O0](?:-[O0])?|[KQRBN][a-h]??[1-8]??x?[a-h][1-8]"
     r"|(?:[a-h]x)?[a-h](?:[2-7]|[18]=?[QRBN]))[+#]?[!?]{0,2}"
@@ -170,16 +175,10 @@ def _validate_structure(text):
 
 
 def read_pgn(text: str) -> PgnGame:
-    body = _validate_structure(text)
-    if len(re.findall(rf"(?<!\S){_PGN_RESULT}(?!\S)", body)) > 1:
-        raise ValueError("Import one PGN game at a time")
-    games = read_pgns(text)
-    if len(games) != 1:
-        raise ValueError("Import one PGN game at a time")
-    return games[0]
+    return read_pgns(text, single=True)[0]
 
 
-def read_pgns(text):
+def read_pgns(text, *, single=False):
     import io
     import chess.pgn
     from .rules import wrapped
@@ -190,7 +189,9 @@ def read_pgns(text):
         from .web_score import recover_web_score
 
         text = recover_web_score(text) or text
-    _validate_structure(text)
+    body = _validate_structure(text)
+    if single and len(re.findall(rf"(?<!\S){_PGN_RESULT}(?!\S)", body)) > 1:
+        raise ValueError("Import one PGN game at a time")
     text = text.lstrip("\ufeff")
     stream = io.StringIO(text)
     games = []
@@ -199,6 +200,8 @@ def read_pgns(text):
         source = chess.pgn.read_game(stream)
         if source is None:
             break
+        if single and games:
+            raise ValueError("Import one PGN game at a time")
         if source.errors:
             compact = _expand_compact_pgn(text[start:stream.tell()])
             if compact:
@@ -269,12 +272,22 @@ def write_pgn(game: PgnGame) -> str:
             node.nags.update(data.get("nags", []))
         analysis = data.get("analysis", {})
         value = data.get("evaluation")
+        if value is not None:
+            # Replace inherited tags as a group so search details always
+            # describe the evaluation being exported.
+            node.comment = PGN_EVALUATION.sub("", node.comment).strip()
+            for _, _, pattern, _ in PGN_SEARCH_FIELDS:
+                node.comment = pattern.sub("", node.comment).strip()
         if value is not None and analysis.get("bound", "exact") == "exact":
             if analysis.get("score_type") == "mate":
                 score = chess.engine.Mate(analysis["white_value"])
             else:
                 score = chess.engine.Cp(value)
             node.set_eval(chess.engine.PovScore(score, chess.WHITE), analysis.get("depth"))
+            for tag, field, _, minimum in PGN_SEARCH_FIELDS:
+                count = analysis.get(field)
+                if type(count) is int and count >= minimum:
+                    node.comment = f"{node.comment} [%{tag} {count}]".strip()
 
     class Exporter(chess.pgn.StringExporter):
         def visit_header(self, tagname, tagvalue):

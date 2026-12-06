@@ -43,7 +43,7 @@ class GameLine(MoveText):
         game = self._pending_game
         self._pending_game = None
         if self.isVisible() and game is not None and self._game_signature and game.id == self._game_signature[0]:
-            self.set_game(game, self._light, self._book_departures)
+            self.set_game(game, self._light, self._book_departures, self._shown_risks)
 
     def wheelEvent(self, event):
         # The board and bottom PGN keep navigation; this panel scrolls its text.

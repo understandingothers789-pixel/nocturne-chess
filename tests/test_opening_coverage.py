@@ -77,6 +77,16 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(self.coverage.departure, 0)
         self.assertIn("starting position", self.coverage.message)
 
+    def test_duplicate_result_at_end_is_ignored_before_completion_callback(self):
+        with patch.object(self.coverage, "_next"):
+            self.coverage.start(self.game, force=True)
+            for _, query in self.coverage.items:
+                self.coverage._result(query.key, {"total": 10}, "Cached")
+            self.coverage._result(query.key, {"total": 10}, "Cached")
+        self.app.processEvents()
+        self.assertFalse(self.coverage.running)
+        self.assertIn("final position: 10 games", self.coverage.message)
+
     def test_source_departures_persist_and_restore_without_requests(self):
         self.cache([100, 0], "masters")
         self.cache([1000, 200, 0], "lichess", "rapid", 1800)

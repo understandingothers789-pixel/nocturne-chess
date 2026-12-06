@@ -1,9 +1,10 @@
 """Ordered move trees; child zero is the main continuation, never overwritten."""
 
 from dataclasses import dataclass, field
+from collections import Counter
 
 from .board import Move
-from .rules import Board
+from .rules import Board, native
 
 
 @dataclass(slots=True)
@@ -23,8 +24,6 @@ class Node:
 
 def build_nodes(initial_fen, edges):
     """Validate every variation with reversible DFS, without recursive depth limits."""
-    from .notation import san
-
     if len(edges) > 20_000:
         raise ValueError("Move tree exceeds 20,000 nodes")
     nodes = [Node(None, None)]
@@ -35,19 +34,35 @@ def build_nodes(initial_fen, edges):
             raise ValueError("Duplicate variation move")
         nodes.append(Node(parent, move, depth=nodes[parent].depth + 1))
         nodes[parent].children.append(index)
-    board = Board(initial_fen)
+    board = Board(initial_fen).native
+
+    def repetition_position():
+        # Only a legal en passant capture distinguishes positions for repetition.
+        return (board.pawns, board.knights, board.bishops, board.rooks, board.queens, board.kings,
+                board.occupied_co[True], board.turn, board.clean_castling_rights(),
+                board.ep_square if board.has_legal_en_passant() else None)
+
+    positions = [repetition_position()]
+    occurrences = Counter(positions)
     stack = [(False, c) for c in reversed(nodes[0].children)]
     while stack:
         exiting, index = stack.pop()
         if exiting:
+            occurrences[positions.pop()] -= 1
             board.pop()
             continue
         node = nodes[index]
-        legal = list(board.legal_moves())
-        if node.move not in legal or board.outcome():
+        move = native(node.move)
+        # A legal move rules out checkmate and stalemate. Check automatic draws
+        # separately using only the positions on the current branch.
+        if (not board.is_legal(move) or board.is_insufficient_material()
+                or board.halfmove_clock >= 150 or occurrences[positions[-1]] >= 5):
             raise ValueError(f"Illegal variation move at node {index}")
-        node.san = san(board, node.move, legal)
-        board.push(node.move)
+        node.san = board.san(move)
+        board.push(move)
+        position = repetition_position()
+        positions.append(position)
+        occurrences[position] += 1
         stack.append((True, index))
         stack.extend((False, c) for c in reversed(node.children))
     return nodes

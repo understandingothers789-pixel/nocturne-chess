@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from .rules import Board
 from .board import Move, Outcome, START_FEN, SQUARES, KING, PAWN, ROOK, QUEEN, BISHOP, KNIGHT
-from .notation import PgnGame, pgn_clock, read_pgn, san, write_pgn
+from .notation import PGN_EVALUATION, PGN_SEARCH_FIELDS, PgnGame, pgn_clock, read_pgn, san, write_pgn
 from .variation import Node, build_nodes, mainline, ordered_edges, tree_tokens
 
 
@@ -389,7 +389,10 @@ class Game:
 
     @classmethod
     def from_pgn(cls, text: str) -> Game:
-        parsed = read_pgn(text)
+        return cls.from_parsed_pgn(read_pgn(text))
+
+    @classmethod
+    def from_parsed_pgn(cls, parsed: PgnGame) -> Game:
         game = cls(parsed.initial_fen)
         game.headers.update(parsed.headers)
         game.nodes = build_nodes(parsed.initial_fen, parsed.edges)
@@ -398,17 +401,22 @@ class Game:
             node.comment = data.get("comment", "")
             node.starting_comment = data.get("starting_comment", "")
             node.nags = data.get("nags", [])
-            import re
-
-            match = re.search(r"\[%eval ([#]?[+-]?\d+(?:\.\d+)?)", node.comment)
+            match = PGN_EVALUATION.search(node.comment)
             if match:
                 value = match[1]
+                depth = int(match[2]) if match[2] is not None else None
                 if value.startswith("#"):
                     mate = int(value[1:])
                     node.evaluation = (30000 - min(abs(mate), 999)) * (1 if mate >= 0 else -1)
                     node.analysis = {"score_type": "mate", "white_value": mate}
                 else:
                     node.evaluation = round(float(value) * 100)
+                if depth is not None:
+                    node.analysis["depth"] = depth
+                for _, field, pattern, minimum in PGN_SEARCH_FIELDS:
+                    detail = pattern.search(node.comment)
+                    if detail and int(detail[1]) >= minimum:
+                        node.analysis[field] = int(detail[1])
         game.has_pgn_clocks = any(pgn_clock(node.comment) is not None for node in game.nodes)
         game.evaluations = {0: game.nodes[0].evaluation} if game.nodes[0].evaluation is not None else {}
         game._line_nodes = [0]
