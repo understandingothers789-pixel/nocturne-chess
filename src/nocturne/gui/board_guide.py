@@ -48,7 +48,7 @@ def board_guide_html(actions, active_layout):
         "Stop analysis to scan the displayed lines for checkmates and clear ways to win material. "
         "Material study rows explain positions with unusual sets of pieces. "
         "A new search replaces individual checkpoints as it reaches them.</p>"
-        "<p><b>Display → Move time graph</b> shows how long each player spent on individual moves when "
+        "<p><b>Display → Appearance → Move time graph</b> shows how long each player spent on individual moves when "
         "the game includes timing data. Hover to preview the position or click to jump to the move. "
         "Find keyboard bindings under <b>Display → Commands → Keyboard shortcuts</b>.</p>"
         "<h3>Board arrow layouts</h3>"
