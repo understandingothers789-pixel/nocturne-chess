@@ -2024,7 +2024,8 @@ class GuiTests(unittest.TestCase):
 
         preview = SavedGameMoves()
         preview.setFixedSize(420, 130)
-        preview.set_game(Game.from_pgn("1.d4 d5 2.c4 e6 *"))
+        game = Game.from_pgn("1.d4 d5 2.c4 e6 *")
+        preview.set_game(game)
         preview.show()
         self.app.processEvents()
         self.assertEqual(preview.selected_ply, 4)  # Open at the final position.
@@ -2048,15 +2049,51 @@ class GuiTests(unittest.TestCase):
         QTest.mouseClick(preview.viewport(), Qt.MouseButton.LeftButton, pos=d4_point)
         self.app.processEvents()
         self.assertEqual(preview.selected_ply, 1)
+        self.assertEqual(preview.preview_position()[0].fen(), game.position_at_node(game._line_nodes[1]).fen())
 
+        revision = preview.document().revision()
         self._wheel(preview.viewport(), -120)
         self.assertEqual(preview.selected_ply, 2)
+        self.assertEqual(preview.preview_position()[0].fen(), game.position_at_node(game._line_nodes[2]).fen())
         self._wheel(preview.viewport(), 120)
         self.assertEqual(preview.selected_ply, 1)
+        self.assertEqual(preview.preview_position()[0].fen(), game.position_at_node(game._line_nodes[1]).fen())
+        self.assertEqual(preview.document().revision(), revision)
         QTest.mouseClick(preview.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(410, 120))
         self.app.processEvents()
         self.assertEqual(preview.selected_ply, 4)
+        self.assertEqual(preview.preview_position()[0].fen(), game.board.fen())
         preview.close()
+
+    def test_study_switch_and_autosave_preserve_active_tab_and_auto_evaluation(self):
+        window = self.window
+        self.assertTrue(window._import_text("1.e4 e5 *"))
+        first = window.game.id
+        window._review = dict(kind="auto_eval", game_id=first, line=window.game._line_nodes.copy(),
+                              index=1, nodes=100, multipv=1, job_profile="test", job_options={},
+                              paused=False, generation=None)
+        window._new_study()
+        last = window.game.id
+        self.assertNotEqual(last, first)
+
+        first_tab = next(i for i in range(window.study_tabs.count()) if window.study_tabs.tabData(i) == first)
+        window.study_tabs.setCurrentIndex(first_tab)
+        self.assertEqual(window.game.id, first)
+        self.assertTrue(window._review["paused"])
+        self.assertEqual(window._review["index"], 1)
+        self.assertEqual(window.quick_analysis_button.text(), "Resume auto-evaluation")
+        window._save()
+        self.assertIn(last, window.store.get("open_studies"))
+        window._save(force=True)
+        self.assertEqual(window.store.get("resume_id"), first)
+        self.assertIn(last, window.store.get("open_studies"))
+
+        window.close()
+        window.deleteLater()
+        self.window = MainWindow(Path(self.tmp.name))
+        self.assertEqual(self.window.game.id, first)
+        self.assertIn(last, self.window._study_games)
+        self.assertEqual(self.window._review["index"], 1)
 
     def test_autosave_is_rate_limited_and_imported_pgn_is_saved_immediately(self):
         window = self.window

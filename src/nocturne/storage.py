@@ -59,10 +59,13 @@ class Store:
             with self.db:
                 self.db.execute("INSERT INTO games VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
                                 "title=excluded.title, updated=excluded.updated, result=excluded.result, "
-                                "plies=excluded.plies, payload=excluded.payload",
+                                "plies=excluded.plies, payload=excluded.payload "
+                                "WHERE games.payload != excluded.payload OR games.result != excluded.result "
+                                "OR games.title != excluded.title OR games.plies != excluded.plies",
                                 (game.id, title, now, result, game.cursor, payload))
                 if autosave:
-                    self.db.execute("INSERT OR REPLACE INTO preferences VALUES ('resume_id', ?)",
+                    self.db.execute("INSERT INTO preferences VALUES ('resume_id', ?) ON CONFLICT(key) DO UPDATE SET "
+                                    "value=excluded.value WHERE preferences.value != excluded.value",
                                     (json.dumps(game.id),))
         except (sqlite3.Error, ValueError, TypeError) as exc:
             raise StorageError(f"Cannot save game: {exc}") from exc

@@ -195,7 +195,7 @@ class MainWindow(QMainWindow):
         if self.store:
             open_ids = self.store.get("open_studies", [])
             for key in (open_ids if isinstance(open_ids, list) else [])[:20]:
-                if key not in self._study_games:
+                if isinstance(key, str) and key not in self._study_games:
                     try:
                         self._study_games[key] = self.store.load(key)
                     except StorageError:
@@ -1975,15 +1975,30 @@ class MainWindow(QMainWindow):
     def _save_study_tab_order(self, *_):
         if not hasattr(self, "study_tabs"):
             return
-        self._study_tab_order = [
+        order = [
             self.study_tabs.tabData(index) for index in range(self.study_tabs.count())
             if isinstance(self.study_tabs.tabData(index), str)
         ]
+        if self._study_tab_order == order:
+            return
         if self.store:
             try:
-                self.store.set("study_tab_order", self._study_tab_order)
+                self.store.set("study_tab_order", order)
             except StorageError as exc:
                 self.statusBar().showMessage(str(exc))
+                return
+        self._study_tab_order = order
+
+    def _leave_study(self):
+        if self._review and self._review.get("kind") == "auto_eval":
+            if not self._review["paused"]:
+                self._pause_review(save=False)
+        else:
+            self._cancel_review()
+        self._stop_engine()
+        self.game.pause_clock()
+        self._save()
+        self._review = None
 
     def _switch_study(self, index):
         if index < 0 or not hasattr(self, "engine"):
@@ -1991,10 +2006,7 @@ class MainWindow(QMainWindow):
         key = self.study_tabs.tabData(index)
         if key == self.game.id or key not in self._study_games:
             return
-        self._cancel_review()
-        self._stop_engine()
-        self.game.pause_clock()
-        self._save()
+        self._leave_study()
         self.game = self._study_games[key]
         self.analysis_mode = True
         self._analysis_enabled = bool(self.config.get("reanalyze_on_navigation", False))
@@ -2002,13 +2014,13 @@ class MainWindow(QMainWindow):
         self._history_signature = None
         self.paused = False
         self._refresh()
+        if self._review:
+            self.quick_analysis_button.setText("Resume auto-evaluation")
         self._save()
         self._schedule_engine()
 
     def _new_study(self):
-        self._cancel_review()
-        self._stop_engine()
-        self._save()
+        self._leave_study()
         self.game = Game()
         self.game.metadata["mode"] = "analysis"
         self._workspace(True)
@@ -3612,7 +3624,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(self.game.nodes[node_id].san + " · " + record["label"])
         return False
 
-    def _pause_review(self):
+    def _pause_review(self, *, save=True):
         if not self._review:
             return
         self._review["paused"] = not self._review["paused"]
@@ -3625,7 +3637,8 @@ class MainWindow(QMainWindow):
                 if self._review.get("kind") == "auto_eval"
                 else "Resume review"
             )
-            self._save()
+            if save:
+                self._save()
         else:
             self._review_next()
         self._update_review_panel()
@@ -5284,9 +5297,7 @@ class MainWindow(QMainWindow):
         return True
 
     def _import_studies(self, games):
-        self._save()
-        self._stop_engine()
-        self._cancel_review()
+        self._leave_study()
         for imported in games:
             imported.metadata["mode"] = "analysis"
             self._study_games[imported.id] = imported
@@ -5360,15 +5371,17 @@ class MainWindow(QMainWindow):
             self.store.set("engine_profiles", self.profiles)
             studies = dict(self._study_games)
             studies[self.game.id] = self.game
+            order = [key for key in self._study_tab_order if key in studies]
+            order = list(dict.fromkeys((*order, *studies)))
+            saved_ids = order[-20:]
+            if self.game.id not in saved_ids:
+                saved_ids = [self.game.id, *saved_ids[1:]]
+            self.store.save(self.game)
             if force:
-                saved_studies = list(studies.items())[-20:]
-                if self.game.id not in dict(saved_studies):
-                    saved_studies[-1] = (self.game.id, self.game)
-            else:
-                saved_studies = [(self.game.id, self.game)]
-            self.store.set("open_studies", [key for key, _study in saved_studies])
-            for _key, study in saved_studies:
-                self.store.save(study)
+                for key in saved_ids:
+                    if key != self.game.id:
+                        self.store.save(studies[key], autosave=False)
+            self.store.set("open_studies", saved_ids)
             self._last_save_at = time.monotonic()
             if not self._closing and hasattr(self, "autosave_timer"):
                 self.autosave_timer.start(60000)
@@ -5456,14 +5469,15 @@ class MainWindow(QMainWindow):
             game = preview_game["game"]
             if game is None:
                 return
-            node_id = opening._line[max(0, min(len(opening._line) - 1, ply))]
-            node = game.nodes[node_id]
-            mini_board.set_position(game.position_at_node(node_id), node.move)
+            position, node = opening.preview_position()
+            mini_board.set_position(position, node.move)
             final_ply = len(opening._line) - 1
             if ply >= final_ply:
                 preview_title.setText(f"Final position · {game.metadata.get('title', 'Saved game')}")
-            else:
+            elif ply:
                 preview_title.setText(f"After {node.san} · {game.metadata.get('title', 'Saved game')}")
+            else:
+                preview_title.setText(f"Starting position · {game.metadata.get('title', 'Saved game')}")
 
         def show_game_preview(item, *_):
             if item is None:
@@ -5585,9 +5599,7 @@ class MainWindow(QMainWindow):
             except (StorageError, OSError, ValueError) as exc:
                 self._error("Cannot restore", str(exc))
                 return
-            self._save()
-            self._cancel_review()
-            self._stop_engine()
+            self._leave_study()
             self.game = game
             self._load_game_config()
             self.analysis_mode = self.config.get("mode") == "analysis"
@@ -5599,6 +5611,9 @@ class MainWindow(QMainWindow):
                 self.paused = False
             self.pause_button.setText("Continue" if self.paused else "Pause")
             self._refresh()
+            if self._review:
+                self.quick_analysis_button.setText("Resume auto-evaluation")
+            self._save()
             self._schedule_engine()
 
     def _start_pgn_archive_migration(self):
