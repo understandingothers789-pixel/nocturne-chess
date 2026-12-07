@@ -23,6 +23,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Chess Potter Analysis 0.5.7.240 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.240/ChessPotterAnalysis-0.5.7.240-Windows-x64-unsigned.zip?download=1).** Rebuilt from the version 238 application source. Focused Windows tests and the packaged startup check passed.
+
 **[Download Chess Potter Analysis 0.5.7.239 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.239/ChessPotterAnalysis-0.5.7.239-Windows-x64-unsigned.zip?download=1).** Speeds up PGN imports and opening coverage preparation, fixes stale PGN search details and disappearing move-risk highlights, and adds saved node counts and MultiPV settings to PGN exports. Find the move time graph under **Display → Appearance**. Focused Windows tests and packaged startup checks passed.
 
 **[Download Chess Potter Analysis 0.5.7.238 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.238/ChessPotterAnalysis-0.5.7.238-Windows-x64-unsigned.zip?download=1).** Right-click opens the position shown in a Stockfish or Leela preview beyond the first move, whether reached by hovering or scrolling. Focused Windows tests and packaged startup checks passed.
