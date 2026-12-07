@@ -2,4 +2,4 @@
 
 APP_NAME = "Chess Potter Analysis"
 
-__version__ = "0.5.7.240"
+__version__ = "0.5.7.243"
