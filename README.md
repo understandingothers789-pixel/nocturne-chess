@@ -23,6 +23,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Chess Potter Analysis 0.5.7.242 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.242/ChessPotterAnalysis-0.5.7.242-Windows-x64-unsigned.zip?download=1).** Rebuilt from the version 240 application source. Focused Windows tests and the packaged startup check passed.
+
 **[Download Chess Potter Analysis 0.5.7.241 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.241/ChessPotterAnalysis-0.5.7.241-Windows-x64-unsigned.zip?download=1).** Based on version 240. Restores open studies and the active tab, preserves paused auto-evaluation across studies, and speeds up saved-game previews. Identical autosaves avoid rewriting library rows. Focused Windows tests and the packaged startup check passed.
 
 **[Download Chess Potter Analysis 0.5.7.240 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.240/ChessPotterAnalysis-0.5.7.240-Windows-x64-unsigned.zip?download=1).** Rebuilt from the version 238 application source. Focused Windows tests and the packaged startup check passed.
