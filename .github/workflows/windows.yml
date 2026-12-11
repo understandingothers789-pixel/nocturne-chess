@@ -1,11 +1,13 @@
-name: Build and publish Windows 244
+name: Build and publish Windows 245
 on:
   workflow_dispatch:
   push:
-    branches: [publish/244-download]
+    branches: [publish/245-download]
 jobs:
   windows:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,10 +29,14 @@ jobs:
         run: python -m pip install --no-deps -e .
       - name: Lint
         run: ruff check src tests scripts
-      - name: Study restoration, library preview and packaging tests
+      - name: PGN, storage, tactics and packaging tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests/test_windows_packaging.py tests/test_game_storage.py tests/test_gui.py -k "packaging or storage or saved_game_preview or autosave or library or study or tab"
+        run: python -m pytest -q tests/test_rules.py tests/test_game_storage.py tests/test_variations.py tests/test_checkpoint_history.py tests/test_windows_packaging.py
+      - name: Desktop import and study restoration tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q tests/test_gui.py tests/test_external_analysis.py -k "pgn or library or saved_game_preview or autosave or study or tab or engine_expand_controls or multiple_games"
       - name: Build Windows apps and run packaged smoke checks
         run: python scripts/build_windows.py --build-only --skip-tests
       - name: Check release executable and report Authenticode status
@@ -58,13 +64,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ChessPotterAnalysis-0.5.7.244-Windows-x64-unsigned
+          name: ChessPotterAnalysis-${{ needs.windows.outputs.version }}-Windows-x64-unsigned
           path: download
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.windows.outputs.version }}
+          RELEASE_COMMIT: ${{ github.sha }}
         run: |
+          archive="ChessPotterAnalysis-${VERSION}-Windows-x64-unsigned.zip"
           cd download
-          zip -qr ../ChessPotterAnalysis-0.5.7.244-Windows-x64-unsigned.zip .
-          gh release create v0.5.7.244 ../ChessPotterAnalysis-0.5.7.244-Windows-x64-unsigned.zip --target 3251f4eb70273163017af25edc3f94507f8a182d --title "Chess Potter Analysis 0.5.7.244" --notes "Rebuilt from version 241. Restores open studies and the active tab, preserves paused auto-evaluation, and speeds up saved-game previews."
+          zip -qr "../$archive" .
+          gh release create "v$VERSION" "../$archive" --target "$RELEASE_COMMIT" --title "Chess Potter Analysis $VERSION" --notes "Based on version 244. Keeps recent analysis when reopening a study, restores long PGN annotations, separates adjacent pasted games, and reports invalid evaluation values during import."
