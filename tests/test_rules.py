@@ -4,7 +4,7 @@ import unittest
 import random
 from nocturne.core.board import Board, START_FEN, perft, parse_square
 from nocturne.core.game import Game
-from nocturne.core.notation import PgnGame, parse_san, pgn_clock, read_pgn, san, write_pgn
+from nocturne.core.notation import PgnGame, parse_san, pgn_clock, read_pgn, read_pgns, san, write_pgn
 
 class RulesTests(unittest.TestCase):
 
@@ -163,6 +163,20 @@ class RulesTests(unittest.TestCase):
         for text in ['1.e5 *', '1.e4 (1.d4 *', '1.e4 {unfinished', '1.e4 * 1.d4 *']:
             with self.subTest(text=text):
                 with self.assertRaises(ValueError):
+                    read_pgn(text)
+
+    def test_pgn_result_separates_games_without_a_blank_line(self):
+        for separator in (" ", "\n", "\r\n", "\n\n"):
+            with self.subTest(separator=separator):
+                text = '1. e4 {The text 0-1 is a comment.} (1. c4 e5) e5 1-0' + separator + '1. d4 d5 0-1'
+                first, second = read_pgns(text)
+                self.assertEqual(first.result, "1-0")
+                self.assertEqual(second.result, "0-1")
+                self.assertEqual([move.uci() for move in first.moves], ["e2e4", "e7e5"])
+                self.assertEqual([move.uci() for move in second.moves], ["d2d4", "d7d5"])
+                self.assertIn("0-1", first.annotations[1]["comment"])
+                self.assertEqual(len(first.edges), 4)
+                with self.assertRaisesRegex(ValueError, "Import one PGN game"):
                     read_pgn(text)
 
     def test_chessgames_compact_score_round_trips_as_standard_pgn(self):

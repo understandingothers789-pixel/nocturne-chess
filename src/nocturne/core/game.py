@@ -521,7 +521,7 @@ class Game:
                     node.evaluation = value
                     for field in ("comment", "starting_comment"):
                         text = record.get(field, "")
-                        if not isinstance(text, str) or len(text) > 100_000:
+                        if not isinstance(text, str):
                             raise ValueError("Invalid saved annotation")
                         setattr(node, field, text)
                     nags = record.get("nags", [])
