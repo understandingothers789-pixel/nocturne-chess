@@ -102,6 +102,22 @@ class GameTests(unittest.TestCase):
 
 
 class StorageTests(unittest.TestCase):
+    def test_library_reopens_long_pgn_annotations_and_rejects_oversized_writes(self):
+        comment = "a" * 100_001
+        game = Game.from_pgn(f"1. e4 {{{comment}}} e5 2. Nf3 Nc6 *")
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(Path(tmp) / "games.db")
+            try:
+                store.save(game)
+                self.assertEqual(store.load(game.id).nodes[1].comment, comment)
+                game.nodes[1].comment += "b"
+                with patch("nocturne.storage.MAX_GAME_PAYLOAD", 100_000):
+                    with self.assertRaisesRegex(StorageError, "too large to save"):
+                        store.save(game)
+                self.assertEqual(store.load(game.id).nodes[1].comment, comment)
+            finally:
+                store.close()
+
     def test_automatic_pgn_archives_preserve_prior_games_and_full_variations(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = Store(Path(tmp) / "games.db")

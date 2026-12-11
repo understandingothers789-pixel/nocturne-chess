@@ -389,7 +389,10 @@ class Game:
 
     @classmethod
     def from_pgn(cls, text: str) -> Game:
-        parsed = read_pgn(text)
+        return cls.from_parsed_pgn(read_pgn(text))
+
+    @classmethod
+    def from_parsed_pgn(cls, parsed: PgnGame) -> Game:
         game = cls(parsed.initial_fen)
         game.headers.update(parsed.headers)
         game.nodes = build_nodes(parsed.initial_fen, parsed.edges)
@@ -398,17 +401,18 @@ class Game:
             node.comment = data.get("comment", "")
             node.starting_comment = data.get("starting_comment", "")
             node.nags = data.get("nags", [])
-            import re
-
             match = re.search(r"\[%eval ([#]?[+-]?\d+(?:\.\d+)?)", node.comment)
             if match:
                 value = match[1]
-                if value.startswith("#"):
-                    mate = int(value[1:])
-                    node.evaluation = (30000 - min(abs(mate), 999)) * (1 if mate >= 0 else -1)
-                    node.analysis = {"score_type": "mate", "white_value": mate}
-                else:
-                    node.evaluation = round(float(value) * 100)
+                try:
+                    if value.startswith("#"):
+                        mate = int(value[1:])
+                        node.evaluation = (30000 - min(abs(mate), 999)) * (1 if mate >= 0 else -1)
+                        node.analysis = {"score_type": "mate", "white_value": mate}
+                    else:
+                        node.evaluation = round(float(value) * 100)
+                except (ValueError, OverflowError) as exc:
+                    raise ValueError("The PGN contains an invalid [%eval] value.") from exc
         game.has_pgn_clocks = any(pgn_clock(node.comment) is not None for node in game.nodes)
         game.evaluations = {0: game.nodes[0].evaluation} if game.nodes[0].evaluation is not None else {}
         game._line_nodes = [0]
@@ -513,7 +517,7 @@ class Game:
                     node.evaluation = value
                     for field in ("comment", "starting_comment"):
                         text = record.get(field, "")
-                        if not isinstance(text, str) or len(text) > 100_000:
+                        if not isinstance(text, str):
                             raise ValueError("Invalid saved annotation")
                         setattr(node, field, text)
                     nags = record.get("nags", [])

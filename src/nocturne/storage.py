@@ -13,6 +13,8 @@ from uuid import UUID
 
 from .core.game import Game
 
+MAX_GAME_PAYLOAD = 8_000_000
+
 
 class StorageError(RuntimeError):
     pass
@@ -49,6 +51,8 @@ class Store:
     def save(self, game: Game, autosave: bool = True) -> None:
         try:
             payload = json.dumps(game.to_dict(), ensure_ascii=False, allow_nan=False)
+            if len(payload) > MAX_GAME_PAYLOAD:
+                raise StorageError("Game is too large to save in the library")
             title = f"{game.headers.get('White', 'White')} · {game.headers.get('Black', 'Black')}"
             event = game.headers.get("Event", "").strip()
             if event and event != "?":
@@ -138,7 +142,7 @@ class Store:
             row = self.db.execute("SELECT payload FROM games WHERE id=?", (game_id,)).fetchone()
             if row is None:
                 raise StorageError("That saved game no longer exists")
-            if len(row[0]) > 8_000_000:
+            if len(row[0]) > MAX_GAME_PAYLOAD:
                 raise StorageError("Saved game is too large")
             return Game.from_dict(json.loads(row[0]))
         except (sqlite3.Error, ValueError, TypeError) as exc:

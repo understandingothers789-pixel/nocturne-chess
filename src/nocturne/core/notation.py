@@ -9,6 +9,7 @@ from .board import Board, KING, PAWN, PIECE_CHARS, START_FEN, Move, square_name
 
 
 _PGN_RESULT = r"(?:1-0|0-1|1/2-1/2|\*)"
+_PGN_TERMINATION = re.compile(rf"{_PGN_RESULT}(?=$|[\s{{;\[])")
 _COMPACT_SAN = (
     r"(?:[O0]-[O0](?:-[O0])?|[KQRBN][a-h]??[1-8]??x?[a-h][1-8]"
     r"|(?:[a-h]x)?[a-h](?:[2-7]|[18]=?[QRBN]))[+#]?[!?]{0,2}"
@@ -131,19 +132,19 @@ class PgnGame:
     annotations: dict[int, dict] = field(default_factory=dict)
 
 
-def _validate_structure(text):
-    text = re.sub(r"(?m)^%[^\n]*", "", text)
+def _separate_pgn_games(text):
+    """Validate the structure and separate games at top-level result markers."""
+    text = re.sub(r"(?m)^%[^\n]*", "", text.lstrip("\ufeff"))
     depth, brace, quoted, line_comment, escaped = 0, False, False, False, False
-    body = []
-    for char in text:
+    sections = []
+    start = result_end = 0
+    for index, char in enumerate(text):
         if line_comment:
             if char == "\n":
                 line_comment = False
-                body.append(" ")
         elif brace:
             if char == "}":
                 brace = False
-                body.append(" ")
         elif quoted:
             if char == '"' and not escaped:
                 quoted = False
@@ -157,22 +158,28 @@ def _validate_structure(text):
         elif char == "}":
             raise ValueError("Unmatched PGN comment")
         else:
+            if index < result_end or char.isspace():
+                continue
+            if result_end:
+                sections.append(text[start:index])
+                start, result_end = index, 0
             if char == "(":
                 depth += 1
             elif char == ")":
                 depth -= 1
                 if depth < 0:
                     raise ValueError("Unmatched PGN variation")
-            body.append(char)
+            elif depth == 0 and char in "01*" and (index == 0 or text[index - 1] in ")}"
+                                                   or text[index - 1].isspace()):
+                if result := _PGN_TERMINATION.match(text, index):
+                    result_end = result.end()
     if depth or brace or quoted:
         raise ValueError("Unclosed PGN variation, comment or tag")
-    return "".join(body)
+    sections.append(text[start:])
+    return "\n\n".join(sections)
 
 
 def read_pgn(text: str) -> PgnGame:
-    body = _validate_structure(text)
-    if len(re.findall(rf"(?<!\S){_PGN_RESULT}(?!\S)", body)) > 1:
-        raise ValueError("Import one PGN game at a time")
     games = read_pgns(text)
     if len(games) != 1:
         raise ValueError("Import one PGN game at a time")
@@ -190,8 +197,7 @@ def read_pgns(text):
         from .web_score import recover_web_score
 
         text = recover_web_score(text) or text
-    _validate_structure(text)
-    text = text.lstrip("\ufeff")
+    text = _separate_pgn_games(text)
     stream = io.StringIO(text)
     games = []
     while True:

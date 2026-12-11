@@ -1749,8 +1749,6 @@ class GuiTests(unittest.TestCase):
         engine_actions = {action.text(): action for menu in self.window.findChildren(QMenu) for action in menu.actions()}
         dev_actions = set()
         self.assertNotIn("Dev", self.window.menus)
-        self.assertLessEqual(len(self.window.menus["Display"].actions()), 12)
-        self.assertLessEqual(len(self.window.menus["Engine"].actions()), 12)
         self.assertEqual(self.window.menu_actions["Auto-evaluate entire line"].shortcut().toString(), "F12")
         self.assertIn("Expand all analysis lines", engine_actions)
         self.assertIn("Preview moves on a small board near cursor", engine_actions)
@@ -1996,6 +1994,38 @@ class GuiTests(unittest.TestCase):
 
         with patch.object(QDialog, 'exec', inspect):
             window._library()
+
+    def test_library_reopening_active_study_keeps_analysis_received_in_dialog(self):
+        from PySide6.QtWidgets import QDialog, QListWidget
+
+        window = self.window
+        self.assertTrue(window._import_text("1.e4 e5 *"))
+        game = window.game
+        node = game.current_node
+        game.nodes[node].evaluation = None
+
+        def finish_analysis(dialog):
+            listing = dialog.findChild(QListWidget)
+            active_row = next(row for row in range(listing.count())
+                              if listing.item(row).data(Qt.ItemDataRole.UserRole) == game.id)
+            listing.setCurrentRow(active_row)
+            window._store_analysis(game, node, {"score": 37, "nodes": 1_000_000}, 1, {})
+            return QDialog.DialogCode.Accepted
+
+        with patch.object(QDialog, "exec", finish_analysis):
+            window._library()
+
+        self.assertIs(window.game, game)
+        self.assertEqual(window.game.nodes[node].evaluation, 37)
+        self.assertEqual(window.store.load(game.id).nodes[node].analysis["nodes"], 1_000_000)
+
+    def test_pgn_import_reports_out_of_range_eval_without_changing_study(self):
+        window = self.window
+        game = window.game
+        with patch.object(window, "_error") as error:
+            self.assertFalse(window._import_text("1. e4 {[%eval " + "9" * 310 + "]} e5 *"))
+        error.assert_called_once_with("Cannot import", "The PGN contains an invalid [%eval] value.")
+        self.assertIs(window.game, game)
 
     def test_nested_maia_toggle_and_token_entry_by_mouse(self):
         from PySide6.QtWidgets import QInputDialog

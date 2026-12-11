@@ -5284,12 +5284,12 @@ class MainWindow(QMainWindow):
             if first.count("/") == 7:
                 games = [Game(text)]
             else:
-                from ..core.notation import read_pgns, write_pgn
+                from ..core.notation import read_pgns
 
                 parsed_games = read_pgns(text)
                 if any(not game.edges and "FEN" not in game.headers for game in parsed_games):
                     raise ValueError("The PGN has no moves. Paste a game or a FEN position to import.")
-                games = [Game.from_pgn(write_pgn(parsed)) for parsed in parsed_games]
+                games = [Game.from_parsed_pgn(parsed) for parsed in parsed_games]
         except ValueError as exc:
             self._error("Cannot import", str(exc))
             return False
@@ -5486,7 +5486,11 @@ class MainWindow(QMainWindow):
             try:
                 game = preview_cache.get(game_id)
                 if game is None:
-                    game = preview_cache[game_id] = load_entry(game_id)
+                    game = load_entry(game_id)
+                    entry = library_entries.get(game_id)
+                    if entry and entry[0] == 'bookmark':
+                        game.select_node(entry[2])
+                    preview_cache[game_id] = game
             except (StorageError, OSError, ValueError) as exc:
                 preview_game["game"] = None
                 opening.set_game(None)
@@ -5511,9 +5515,7 @@ class MainWindow(QMainWindow):
                 return self.store.load(key)
             if entry[0] == 'special':
                 return Game.from_pgn(entry[1].read_text(encoding='utf-8-sig'))
-            game = self.store.load(entry[1])
-            game.select_node(entry[2])
-            return game
+            return self.store.load(entry[1])
 
         def populate_category():
             listing.clear()
@@ -5594,13 +5596,20 @@ class MainWindow(QMainWindow):
         listing.itemDoubleClicked.connect(lambda _: dialog.accept())
         layout.addWidget(buttons)
         if dialog.exec() == QDialog.DialogCode.Accepted and listing.currentItem():
+            key = listing.currentItem().data(Qt.ItemDataRole.UserRole)
+            entry = library_entries.get(key)
+            study_id = entry[1] if entry and entry[0] == 'bookmark' else key
             try:
-                game = load_entry(listing.currentItem().data(Qt.ItemDataRole.UserRole))
+                game = self.game if study_id == self.game.id else self._study_games.get(study_id)
+                if game is None:
+                    game = load_entry(key)
             except (StorageError, OSError, ValueError) as exc:
                 self._error("Cannot restore", str(exc))
                 return
             self._leave_study()
             self.game = game
+            if entry and entry[0] == 'bookmark':
+                self.game.select_node(entry[2])
             self._load_game_config()
             self.analysis_mode = self.config.get("mode") == "analysis"
             self._analysis_enabled = bool(self.config.get("reanalyze_on_navigation", False)) and self.analysis_mode

@@ -339,7 +339,11 @@ class CheckpointTests(unittest.TestCase):
                 history.min_ply = 1
                 history.live = {1: dict(pv=['b5c7', 'e8f7'], multipv=1, depth=12)}
                 history.scan()
-                QTest.qWait(50)
+                for _ in range(100):
+                    if not history.scanning:
+                        break
+                    QTest.qWait(10)
+                self.assertFalse(history.scanning, 'tactics scan did not finish')
                 self.assertTrue(history.focused)
                 self.assertTrue(window.candidate_splitter.isHidden())
                 card = history.results.itemAt(1).widget()
