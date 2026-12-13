@@ -555,6 +555,53 @@ class QtIntegration(unittest.TestCase):
             self.assertNotIn("Previous continuation", window.telemetry.text())
             self.assertEqual(window.engine.connection.process.processId(), pid)
 
+    def test_next_button_keeps_stockfish_running_after_switching_studies(self):
+        with self.workspace() as window:
+            window.profiles = [self.profile()]
+            window.config.update(engine_id="simulator", analysis_kind="infinite", reanalyze_on_navigation=False)
+            window._apply_settings()
+            self.assertTrue(window._import_text("1.e4 e5 2.Nf3 *"))
+            study = window.game.id
+            window._navigate(0)
+            window._new_study()
+            self.wait_until(lambda: bool(window.candidates.lines))
+            tab = next(index for index in range(window.study_tabs.count()) if window.study_tabs.tabData(index) == study)
+            window.study_tabs.setCurrentIndex(tab)
+            window.bottom_navigation_controls[2].click()
+            window.bottom_navigation_controls[2].click()
+            self.assertEqual(window.game.cursor, 2)
+            self.wait_until(lambda: window.engine.connection.running is not None
+                            and window.engine.connection.running[1].endswith("moves e2e4 e7e5")
+                            and bool(window.game.nodes[window.game.current_node].analysis))
+
+            window._halt_analysis()
+            window.bottom_navigation_controls[2].click()
+            self.assertEqual(window.game.cursor, 3)
+            self.assertFalse(window.engine.busy)
+
+    def test_next_button_can_analyze_while_auto_evaluation_is_paused(self):
+        with self.workspace() as window:
+            window.profiles = [self.profile()]
+            window.config.update(engine_id="simulator", analysis_kind="infinite", reanalyze_on_navigation=True)
+            window._apply_settings()
+            self.assertTrue(window._import_text("1.e4 e5 *"))
+            window._navigate(0)
+            window._halt_analysis()
+            review = dict(kind="auto_eval", game_id=window.game.id, paused=True, generation=None,
+                          line=window.game._line_nodes.copy(), index=0, nodes=100, multipv=1,
+                          job_profile="simulator", job_options={})
+            window._review = review
+
+            window.bottom_navigation_controls[2].click()
+            self.assertEqual(window.game.cursor, 1)
+            self.wait_until(lambda: bool(window.game.nodes[window.game.current_node].analysis))
+            self.assertIs(window._review, review)
+            self.assertTrue(review["paused"])
+            self.assertEqual(window.quick_analysis_button.text(), "Stop")
+            window.quick_analysis_button.click()
+            self.assertFalse(window.engine.busy)
+            self.assertEqual(window.quick_analysis_button.text(), "Resume auto-evaluation")
+
     def test_hover_over_empty_candidate_does_not_hide_first_result(self):
         with self.workspace() as window:
             panel = window.candidates

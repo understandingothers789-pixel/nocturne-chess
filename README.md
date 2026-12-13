@@ -1,6 +1,6 @@
-# Chess Potter Analysis
+# Hogwarts Chess Analysis
 
-Formerly Nocturne Chess.
+Formerly Chess Potter Analysis and Nocturne Chess.
 
 A native, offline Windows chess analysis GUI inspired by Nibbler. You supply
 Stockfish or another UCI executable. **Maia-3 79M is bundled for local human-move predictions.**

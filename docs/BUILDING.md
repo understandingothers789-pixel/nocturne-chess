@@ -893,8 +893,8 @@ the installed python-chess Python source and notices.
 
 Outputs:
 
-- `dist/ChessPotterAnalysis/ChessPotterAnalysis.exe`: windowed native GUI plus `_internal` shared libraries.
-- `dist/ChessPotterAnalysis-<version>-source.zip`: source, tests, documentation, rules-library source.
+- `dist/HogwartsChessAnalysis/HogwartsChessAnalysis.exe`: windowed native GUI plus `_internal` shared libraries.
+- `dist/HogwartsChessAnalysis-<version>-source.zip`: source, tests, documentation, rules-library source.
 
 No C compiler is required for the new external-only GUI. The prior custom UCI
 executable/native table reader are not part of this distribution. Source installation
