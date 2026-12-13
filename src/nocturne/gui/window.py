@@ -2017,7 +2017,8 @@ class MainWindow(QMainWindow):
         self._refresh()
         self.quick_analysis_button.setText(self._idle_analysis_label())
         self._save()
-        self._schedule_engine()
+        if not self._review:
+            self._schedule_engine()
 
     def _new_study(self):
         self._leave_study()
@@ -5624,7 +5625,8 @@ class MainWindow(QMainWindow):
             self._refresh()
             self.quick_analysis_button.setText(self._idle_analysis_label())
             self._save()
-            self._schedule_engine()
+            if not self._review:
+                self._schedule_engine()
 
     def _start_pgn_archive_migration(self):
         if not self.store:
