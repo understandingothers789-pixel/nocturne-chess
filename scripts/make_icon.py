@@ -12,10 +12,10 @@ from PySide6.QtWidgets import QApplication
 def main():
     app = QApplication.instance() or QApplication([])
     assets = Path(__file__).resolve().parents[1] / "src" / "nocturne" / "assets"
-    artwork_path = assets / "chess-potter.png"
+    artwork_path = assets / "hogwarts-knight.png"
     artwork = QImage(str(artwork_path)) if artwork_path.is_file() else None
     if artwork is not None and (artwork.isNull() or artwork.width() != artwork.height()):
-        raise RuntimeError("Chess Potter artwork must be a valid square PNG")
+        raise RuntimeError("Hogwarts Chess Analysis artwork must be a valid square PNG")
     renderer = QSvgRenderer(str(assets / "icon.svg")) if artwork is None else None
     if renderer is not None and not renderer.isValid():
         raise RuntimeError("Application icon is not a valid SVG")

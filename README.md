@@ -1,6 +1,6 @@
-# Chess Potter Analysis
+# Hogwarts Chess Analysis
 
-Formerly Nocturne Chess.
+Formerly Chess Potter Analysis and Nocturne Chess.
 
 A native, offline Windows chess analysis GUI inspired by Nibbler. You supply
 Stockfish or another UCI executable. **Maia-3 79M is bundled for local human-move predictions.**
@@ -914,7 +914,7 @@ moving pieces or using the engine. Service availability and data coverage vary.
   checks the live position and legal moves. Alt+1/2/3 execute those candidates.
 - **Display → Board arrow layout** offers three Lichess presets. **Lichess**
   shows arrows alone, **Lichess · ranked** adds move ranks, and **Lichess · evaluation**
-  adds signed Stockfish scores in the same colors. **Nocturne Classic** puts
+  adds signed Stockfish scores in the same colors. **Hogwarts Classic** puts
   Stockfish scores in circles along its arrows and shows ranks on Maia or Leela
   rods. In pair layouts, each color identifies a source. Stockfish shows a
   score such as `+2.63` or `-0.04`, from White's perspective, and Maia and Leela

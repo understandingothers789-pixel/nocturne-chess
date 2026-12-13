@@ -5,12 +5,12 @@ VSVersionInfo(
   ),
   kids=[StringFileInfo([StringTable('040904B0', [
     StringStruct('CompanyName', 'Nocturne Chess contributors'),
-    StringStruct('FileDescription', 'Chess Potter Analysis'),
+    StringStruct('FileDescription', 'Hogwarts Chess Analysis'),
     StringStruct('FileVersion', '0.5.7.239'),
-    StringStruct('InternalName', 'ChessPotterAnalysis'),
+    StringStruct('InternalName', 'HogwartsChessAnalysis'),
     StringStruct('LegalCopyright', 'Copyright 2026 Nocturne Chess contributors'),
-    StringStruct('OriginalFilename', 'ChessPotterAnalysis.exe'),
-    StringStruct('ProductName', 'Chess Potter Analysis'),
+    StringStruct('OriginalFilename', 'HogwartsChessAnalysis.exe'),
+    StringStruct('ProductName', 'Hogwarts Chess Analysis'),
     StringStruct('ProductVersion', '0.5.7.239')
   ])]), VarFileInfo([VarStruct('Translation', [1033, 1200])])]
 )

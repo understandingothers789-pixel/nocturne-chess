@@ -948,7 +948,7 @@ class MainWindow(QMainWindow):
         lichess_cutoff = ("Stockfish only. The top arrow is blue. Gray alternatives get thinner as estimated "
                           "winning-chance loss grows and are hidden at 20 percentage points or more.")
         choices = (
-            ("classic", "Chess Potter Classic", "Shows every available Stockfish MultiPV line with no evaluation cutoff. "
+            ("classic", "Hogwarts Classic", "Shows every available Stockfish MultiPV line with no evaluation cutoff. "
              "Stockfish circles show evaluations in pawns from White’s perspective. "
              "Numbered rods show Leela ranks when available, or Maia ranks for moves above 10% predicted popularity. "
              "The optional saved continuation arrows are faint brown."),
@@ -988,7 +988,7 @@ class MainWindow(QMainWindow):
         self.stockfish_arrow_action = self.stockfish_arrow_menu.menuAction()
         self.stockfish_arrow_action.setCheckable(True)
         self.stockfish_arrow_action.setToolTip(
-            "Recolor Stockfish arrows in Chess Potter Classic. Green means the move is within the first evaluation-loss threshold, yellow within the second, and red above both."
+            "Recolor Stockfish arrows in Hogwarts Classic. Green means the move is within the first evaluation-loss threshold, yellow within the second, and red above both."
         )
         self.stockfish_arrow_action.toggled.connect(self._set_candidate_loss_arrows)
         arrow_threshold_action = QWidgetAction(self.stockfish_arrow_menu)
@@ -1009,7 +1009,7 @@ class MainWindow(QMainWindow):
         self.arrow_yellow_spin.setToolTip("Moves above the green threshold and up to this loss are yellow. Larger losses are red.")
         arrow_threshold_layout.addRow("Green through", self.arrow_green_spin)
         arrow_threshold_layout.addRow("Yellow through", self.arrow_yellow_spin)
-        arrow_threshold_action.setToolTip("Set the two evaluation-loss thresholds in pawns for Chess Potter Classic arrows.")
+        arrow_threshold_action.setToolTip("Set the two evaluation-loss thresholds in pawns for Hogwarts Classic arrows.")
         arrow_threshold_action.setDefaultWidget(arrow_threshold_widget)
         self.stockfish_arrow_menu.addAction(arrow_threshold_action)
         self.arrow_green_spin.valueChanged.connect(
@@ -2007,18 +2007,19 @@ class MainWindow(QMainWindow):
         key = self.study_tabs.tabData(index)
         if key == self.game.id or key not in self._study_games:
             return
+        analyze = self._navigation_should_analyze()
         self._leave_study()
         self.game = self._study_games[key]
         self.analysis_mode = True
-        self._analysis_enabled = bool(self.config.get("reanalyze_on_navigation", False))
+        self._analysis_enabled = analyze
         self._review = restore_job(self.game)
         self._history_signature = None
         self.paused = False
         self._refresh()
-        if self._review:
-            self.quick_analysis_button.setText("Resume auto-evaluation")
+        self.quick_analysis_button.setText(self._idle_analysis_label())
         self._save()
-        self._schedule_engine()
+        if not self._review:
+            self._schedule_engine()
 
     def _new_study(self):
         self._leave_study()
@@ -3630,6 +3631,9 @@ class MainWindow(QMainWindow):
     def _pause_review(self, *, save=True):
         if not self._review:
             return
+        if self._review["paused"]:
+            self._analysis_enabled = False
+            self._stop_engine()
         self._review["paused"] = not self._review["paused"]
         if self._review["paused"]:
             self.leela_panel.finish_following()
@@ -4736,9 +4740,7 @@ class MainWindow(QMainWindow):
             "Analysis"
             if self.analysis_mode
             else {
-                "human_ai": "Play Nocturne"
-                if self.config.get("black_engine", "custom") == "custom"
-                else "Play UCI engine",
+                "human_ai": "Play UCI engine",
                 "human": "Two players",
                 "ai_ai": "Engine theatre",
                 "analysis": "Analysis",
@@ -4956,13 +4958,13 @@ class MainWindow(QMainWindow):
                 names[human] = "You"
             if names[-human] in ("White", "Black", ""):
                 names[-human] = (
-                    "Nocturne" if self.config.get("black_engine", "custom") == "custom" else "UCI engine"
+                    APP_NAME if self.config.get("black_engine", "custom") == "custom" else "UCI engine"
                 )
         elif mode == "ai_ai":
             for color in (1, -1):
                 if names[color] in ("White", "Black", ""):
                     key = "white_engine" if color == 1 else "black_engine"
-                    names[color] = "Nocturne" if self.config.get(key, "custom") == "custom" else "UCI engine"
+                    names[color] = APP_NAME if self.config.get(key, "custom") == "custom" else "UCI engine"
         self.game.headers.update({"White": names[1], "Black": names[-1]})
         self.game.metadata = self.config.copy()
         self.paused = False
@@ -5030,9 +5032,9 @@ class MainWindow(QMainWindow):
             self._schedule_engine()
 
     def _redo(self):
-        self._interrupt_automation()
         if self.game.cursor >= len(self.game.moves):
             return
+        self._interrupt_automation()
         analyze = self._navigation_should_analyze()
         defer_secondary = self.analysis_mode and analyze
         self._stop_engine()
@@ -5609,13 +5611,14 @@ class MainWindow(QMainWindow):
             except (StorageError, OSError, ValueError) as exc:
                 self._error("Cannot restore", str(exc))
                 return
+            analyze = self._navigation_should_analyze()
             self._leave_study()
             self.game = game
             if entry and entry[0] == 'bookmark':
                 self.game.select_node(entry[2])
             self._load_game_config()
             self.analysis_mode = self.config.get("mode") == "analysis"
-            self._analysis_enabled = bool(self.config.get("reanalyze_on_navigation", False)) and self.analysis_mode
+            self._analysis_enabled = analyze and self.analysis_mode
             self._review = restore_job(self.game)
             self._history_signature = None
             self.paused = True
@@ -5623,10 +5626,10 @@ class MainWindow(QMainWindow):
                 self.paused = False
             self.pause_button.setText("Continue" if self.paused else "Pause")
             self._refresh()
-            if self._review:
-                self.quick_analysis_button.setText("Resume auto-evaluation")
+            self.quick_analysis_button.setText(self._idle_analysis_label())
             self._save()
-            self._schedule_engine()
+            if not self._review:
+                self._schedule_engine()
 
     def _start_pgn_archive_migration(self):
         if not self.store:
@@ -5703,18 +5706,17 @@ class MainWindow(QMainWindow):
             self._manage_engines()
             if not self._profile():
                 return
-        if self._review and self.quick_analysis_button.text() != "Analyze":
-            self._pause_review()
-            return
         if self.engine.busy and ((self._job and self._job["kind"] == "analysis") or self._analysis_enabled):
             self._halt_analysis()
+            return
+        if self._review:
+            self._pause_review()
             return
         self._start_analysis()
 
     def _halt_analysis(self):
-        if self._review:
-            if not self._review["paused"]:
-                self._pause_review()
+        if self._review and not self._review["paused"]:
+            self._pause_review()
             return
         self._analysis_enabled = False
         self._stop_engine()
@@ -5787,6 +5789,11 @@ class MainWindow(QMainWindow):
             return profile.get("name") or Path(profile["path"]).stem
         return "UCI engine"
 
+    def _idle_analysis_label(self):
+        if self._review and self._review["paused"]:
+            return "Resume auto-evaluation" if self._review.get("kind") == "auto_eval" else "Resume review"
+        return "Analyze"
+
     def _stop_engine(self):
         was_auto_playing = self._auto_play_active
         self._auto_play_active = False
@@ -5799,7 +5806,7 @@ class MainWindow(QMainWindow):
             self.board_view.set_recommendations([])
         self._job = None
         if hasattr(self, "quick_analysis_button"):
-            self.quick_analysis_button.setText("Analyze")
+            self.quick_analysis_button.setText(self._idle_analysis_label())
         if old_job and old_job.get("identity") == self._position_identity():
             search_info = old_job.get("lines", {}).get(1)
             if search_info:
@@ -5828,7 +5835,7 @@ class MainWindow(QMainWindow):
 
     def _interrupt_automation(self):
         """Only deliberate board/history/PV input calls this, never menu scrolling."""
-        if not self._auto_play_active and not self._review:
+        if not self._auto_play_active and (not self._review or self._review["paused"]):
             return
         self._analysis_enabled = False
         self._stop_engine()
@@ -5853,7 +5860,7 @@ class MainWindow(QMainWindow):
         if self.analysis_mode and not any(self.game.board.legal_moves()):
             self.engine_state.setText("No legal moves · this position is terminal")
             return
-        if self._review:
+        if self._review and not self._review["paused"]:
             return
         if self._auto_play_active:
             kind = "play"
@@ -5934,13 +5941,13 @@ class MainWindow(QMainWindow):
             self.engine.stop()
             self._job = None
             self._analysis_enabled = False
-            self.quick_analysis_button.setText("Analyze")
+            self.quick_analysis_button.setText(self._idle_analysis_label())
             self._error("Cannot start engine", str(exc))
             return
         if not self.engine.busy:
             self._job = None
             self._analysis_enabled = False
-            self.quick_analysis_button.setText("Analyze")
+            self.quick_analysis_button.setText(self._idle_analysis_label())
             self.engine_state.setText("Engine failed to start · open Engine diagnostics for details")
             return
         self._job = {
@@ -6010,6 +6017,7 @@ class MainWindow(QMainWindow):
                     self.pause_button.setText("Continue")
             else:
                 self._analysis_enabled = False
+                self.quick_analysis_button.setText(self._idle_analysis_label())
             self._refresh()
             if self._lab:
                 self._lab["run"].setEnabled(True)
@@ -6022,7 +6030,7 @@ class MainWindow(QMainWindow):
         if kind != "result":
             return
         self._job = None
-        self.quick_analysis_button.setText("Analyze")
+        self.quick_analysis_button.setText(self._idle_analysis_label())
         self.engine_state.setText(self._active_engine_name() + " · search complete")
         self.statusBar().showMessage("Search complete · evaluation from White’s perspective")
         if info:
