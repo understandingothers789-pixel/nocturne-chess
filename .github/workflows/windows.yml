@@ -1,8 +1,8 @@
-name: Build and publish Windows 245
+name: Build and publish Windows 246
 on:
   workflow_dispatch:
   push:
-    branches: [publish/245-download]
+    branches: [publish/246-download]
 jobs:
   windows:
     runs-on: windows-latest
@@ -36,23 +36,23 @@ jobs:
       - name: Desktop import and study restoration tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests/test_gui.py tests/test_external_analysis.py -k "pgn or library or saved_game_preview or autosave or study or tab or engine_expand_controls or multiple_games"
+        run: python -m pytest -q tests/test_gui.py tests/test_external_analysis.py -k "pgn or library or saved_game_preview or autosave or study or tab or engine_expand_controls or multiple_games or next_button or forward_navigation or paused_review or multipv"
       - name: Build Windows apps and run packaged smoke checks
         run: python scripts/build_windows.py --build-only --skip-tests
       - name: Check release executable and report Authenticode status
         shell: pwsh
         run: |
-          Get-AuthenticodeSignature dist/ChessPotterAnalysis/ChessPotterAnalysis.exe | Select-Object Status, StatusMessage
-          $application = Start-Process -FilePath (Resolve-Path dist/ChessPotterAnalysis/ChessPotterAnalysis.exe) -ArgumentList "--smoke-test" -Wait -PassThru
-          if ($application.ExitCode -ne 0) { throw "Chess Potter Analysis startup check failed" }
+          Get-AuthenticodeSignature dist/HogwartsChessAnalysis/HogwartsChessAnalysis.exe | Select-Object Status, StatusMessage
+          $application = Start-Process -FilePath (Resolve-Path dist/HogwartsChessAnalysis/HogwartsChessAnalysis.exe) -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($application.ExitCode -ne 0) { throw "Hogwarts Chess Analysis startup check failed" }
       - name: Upload unsigned Windows test build
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: ChessPotterAnalysis-${{ steps.version.outputs.version }}-Windows-x64-unsigned
+          name: HogwartsChessAnalysis-${{ steps.version.outputs.version }}-Windows-x64-unsigned
           path: |
-            dist/ChessPotterAnalysis/
-            dist/ChessPotterAnalysis-${{ steps.version.outputs.version }}-source.zip
+            dist/HogwartsChessAnalysis/
+            dist/HogwartsChessAnalysis-${{ steps.version.outputs.version }}-source.zip
           if-no-files-found: error
           retention-days: 30
   publish:
@@ -64,7 +64,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ChessPotterAnalysis-${{ needs.windows.outputs.version }}-Windows-x64-unsigned
+          name: HogwartsChessAnalysis-${{ needs.windows.outputs.version }}-Windows-x64-unsigned
           path: download
       - name: Publish release
         env:
@@ -73,7 +73,7 @@ jobs:
           VERSION: ${{ needs.windows.outputs.version }}
           RELEASE_COMMIT: ${{ github.sha }}
         run: |
-          archive="ChessPotterAnalysis-${VERSION}-Windows-x64-unsigned.zip"
+          archive="HogwartsChessAnalysis-${VERSION}-Windows-x64-unsigned.zip"
           cd download
           zip -qr "../$archive" .
-          gh release create "v$VERSION" "../$archive" --target "$RELEASE_COMMIT" --title "Chess Potter Analysis $VERSION" --notes "Based on version 244. Keeps recent analysis when reopening a study, restores long PGN annotations, separates adjacent pasted games, and reports invalid evaluation values during import."
+          gh release create "v$VERSION" "../$archive" --target "$RELEASE_COMMIT" --title "Hogwarts Chess Analysis $VERSION" --notes "Based on version 245. Keeps Stockfish running when advancing after a study switch, allows live analysis while auto-evaluation is paused, and introduces the Hogwarts Chess Analysis name and knight icon."
