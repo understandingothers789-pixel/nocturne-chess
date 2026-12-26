@@ -1117,6 +1117,37 @@ class QtIntegration(unittest.TestCase):
             self.assertEqual(window.game.sans[0], "e4")
             self.assertGreaterEqual(len(window.game.moves), 2)
 
+    def test_depth_self_play_waits_for_three_lines_and_saves_move_evaluations(self):
+        with self.workspace() as window:
+            profile = self.profile()
+            profile["arguments"] = [SIMULATOR, "depth-self-play"]
+            window.profiles = [profile]
+            window.config.update(mode="analysis", engine_id="simulator", auto_play_nodes=10_000_000)
+            window.analysis_mode = True
+            window._start_depth_self_play()
+            self.wait_until(lambda: window.game.cursor >= 2, 10)
+            window._start_auto_play()
+            self.assertTrue(window._auto_play_paused)
+            self.assertGreaterEqual(window.engine.connection.log.count("> go depth 50"), 2)
+            for node in window.game.nodes[1:3]:
+                self.assertGreaterEqual(node.analysis["depth"], 50)
+                self.assertEqual(len(node.analysis["multipv_lines"]), 3)
+                self.assertTrue(all(line["depth"] >= 50 for line in node.analysis["multipv_lines"]))
+            self.assertIn("[%eval", window.game.pgn())
+            self.assertEqual(Game.from_pgn(window.game.pgn()).nodes[1].evaluation, window.game.nodes[1].evaluation)
+
+    def test_depth_self_play_does_not_move_if_one_line_is_too_shallow(self):
+        with self.workspace() as window:
+            profile = self.profile()
+            profile["arguments"] = [SIMULATOR, "depth-incomplete"]
+            window.profiles = [profile]
+            window.config.update(mode="analysis", engine_id="simulator")
+            window.analysis_mode = True
+            window._start_depth_self_play()
+            self.wait_until(lambda: window._auto_play_paused, 10)
+            self.assertEqual(window.game.cursor, 0)
+            self.assertIn("did not complete", window.engine_state.text())
+
     def test_review_panel_grades_accuracy_navigation_and_saved_restore(self):
         from nocturne.review import rows, summarize
 

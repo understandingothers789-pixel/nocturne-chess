@@ -208,6 +208,7 @@ class MainWindow(QMainWindow):
         self._review = restore_job(self.game)
         self._auto_play_active = False
         self._auto_play_paused = False
+        self._auto_play_depth = None
         self._maia_suspended_for_auto_play = False
         self._job = None
         self._lab = None
@@ -1091,6 +1092,7 @@ class MainWindow(QMainWindow):
         self.resource_status_action.setEnabled(False)
         engine.addSeparator()
         add(engine, "Auto-play engines from this position", self._start_auto_play, "F11").setAutoRepeat(False)
+        add(engine, "Self-play at depth 50 · 3 PV", self._start_depth_self_play).setAutoRepeat(False)
         add(engine, "Auto-evaluate entire line", self._auto_evaluate_line, "F12").setAutoRepeat(False)
         engine.addSeparator()
         self.expand_pv_action = add(engine, "Expand all analysis lines", self._set_expand_pv)
@@ -1250,7 +1252,7 @@ class MainWindow(QMainWindow):
               'Cancel game analysis', 'Confirm mistakes with deeper analysis'])
         group(analysis, 'Play candidate', [f'Execute candidate {n}' for n in range(1, 4)])
         automation = analysis.addMenu('Automation')
-        move(engine, automation, ['Auto-play engines from this position', 'Auto-evaluate entire line'])
+        move(engine, automation, ['Auto-play engines from this position', 'Self-play at depth 50 · 3 PV', 'Auto-evaluate entire line'])
         move(dev, automation, ['Automatically analyze when selecting a position'])
         snapshots = analysis.addMenu('Snapshot tools')
         move(dev, snapshots, ['Save analysis snapshots at node milestones', 'Compare saved analysis snapshots…'])
@@ -3294,7 +3296,21 @@ class MainWindow(QMainWindow):
         self._save()
         self._review_next()
 
-    def _start_auto_play(self):
+    def _start_depth_self_play(self):
+        if self._auto_play_active:
+            self._stop_engine()
+        if not self._profile():
+            self._manage_engines()
+            if not self._profile():
+                return
+        option = self._profile().get("options", {}).get("MultiPV")
+        if option and int(option.get("maximum", 1)) < 3:
+            self._error("MultiPV unavailable", "Depth self-play requires an engine supporting at least 3 PVs.")
+            return
+        self.config["multipv"] = 3
+        self._start_auto_play(depth=50)
+
+    def _start_auto_play(self, *, depth=None):
         if self._auto_play_active:
             self._auto_play_paused = not self._auto_play_paused
             if self._auto_play_paused:
@@ -3318,6 +3334,7 @@ class MainWindow(QMainWindow):
         self._analysis_enabled = False
         self._auto_play_active = True
         self._auto_play_paused = False
+        self._auto_play_depth = depth
         self._suspend_maia_for_auto_play()
         self.config.pop("searchmoves", None)
         self.game.pause_clock()
@@ -5884,13 +5901,14 @@ class MainWindow(QMainWindow):
         bounded = kind == 'analysis' and self.config.get('analysis_kind') == 'bounded'
         time_enabled = not bounded or self.config.get('analysis_time_enabled', True)
         nodes_enabled = not bounded or self.config.get('analysis_nodes_enabled', True)
+        depth_self_play = self._auto_play_active and self._auto_play_depth is not None
         limits = SearchLimits(
-            depth=128 if self._auto_play_active else self.config.get("analysis_depth", 128),
+            depth=self._auto_play_depth if depth_self_play else 128 if self._auto_play_active else self.config.get("analysis_depth", 128),
             seconds=600 if self._auto_play_active else self.config.get("analysis_seconds", 600),
-            nodes=(self.config.get("auto_play_nodes", 10_000_000) if self._auto_play_active
+            nodes=(None if depth_self_play else self.config.get("auto_play_nodes", 10_000_000) if self._auto_play_active
                    else None if infinite or not nodes_enabled else (self.config.get("analysis_nodes") or None)),
         )
-        count = self._effective_multipv() if kind == "analysis" or self._auto_play_active else 1
+        count = 3 if depth_self_play else self._effective_multipv() if kind == "analysis" or self._auto_play_active else 1
         focus = tuple(self.config.get("searchmoves", []))
         if focus:
             count = 1
@@ -5934,8 +5952,8 @@ class MainWindow(QMainWindow):
                 multipv=count,
                 searchmoves=self.config.get("searchmoves", []),
                 tablebase_path=self.config.get("syzygy_path", ""),
-                nodes_only=self._auto_play_active or (kind == "analysis" and self.config.get("analysis_kind") == "nodes"),
-                time_enabled=time_enabled,
+                nodes_only=(self._auto_play_active and not depth_self_play) or (kind == "analysis" and self.config.get("analysis_kind") == "nodes"),
+                time_enabled=time_enabled and not depth_self_play,
             )
         except (OSError, RuntimeError, ValueError) as exc:
             self.engine.stop()
@@ -5959,6 +5977,7 @@ class MainWindow(QMainWindow):
             "profile": profile["id"],
             "options": dict(options),
             "multipv": count,
+            "self_play_depth": self._auto_play_depth if depth_self_play else None,
         }
         if kind == "analysis" and self.leela_panel.active and self.leela_panel._paused_by_user:
             if not self.leela_panel.stopped_explicitly and not self.config.get("leela_on_demand", False):
@@ -6024,17 +6043,32 @@ class MainWindow(QMainWindow):
                 self._lab["stop"].setEnabled(False)
             return
         info = payload if kind == "info" else payload.get("info", {})
-        self._show_info(info, job)
+        self._show_info(info, job, store=not bool(job.get("self_play_depth")))
         if kind == "info" and info.get("multipv", 1) != 1:
             return
         if kind != "result":
             return
+        target_depth = job.get("self_play_depth")
+        if target_depth:
+            lines = payload.get("lines", {})
+            required = min(job["multipv"], sum(1 for _ in self.game.board.legal_moves()))
+            complete = all(rank in lines and lines[rank].get("depth", 0) >= target_depth
+                           and lines[rank].get("bound", "exact") == "exact"
+                           for rank in range(1, required + 1))
+            if not complete or not lines[1].get("pv") or payload.get("move") != lines[1]["pv"][0]:
+                self._job = None
+                self._auto_play_paused = True
+                self.quick_analysis_button.setText("Resume auto-play")
+                self.engine_state.setText("Self-play paused · engine did not complete all requested lines")
+                self.statusBar().showMessage("Self-play paused: depth 50 and exact scores are required for all available lines.")
+                return
         self._job = None
         self.quick_analysis_button.setText(self._idle_analysis_label())
         self.engine_state.setText(self._active_engine_name() + " · search complete")
         self.statusBar().showMessage("Search complete · evaluation from White’s perspective")
         if info:
-            self._store_analysis(self.game, self.game.current_node, info, job["turn"], job)
+            saved_job = dict(job, lines=payload.get("lines", {})) if target_depth else job
+            self._store_analysis(self.game, self.game.current_node, info, job["turn"], saved_job)
         self._update_graph()
         if job["kind"] == "play" and not self.paused:
             continuation = None
@@ -6053,6 +6087,8 @@ class MainWindow(QMainWindow):
                     self.game.claim_draw()
                 elif payload.get("move"):
                     self.game.play(self.game.board.parse_uci(payload["move"]))
+                    if target_depth:
+                        self._store_analysis(self.game, self.game.current_node, info, job["turn"], saved_job)
             except ValueError as exc:
                 self.paused = True
                 self.game.pause_clock()
@@ -6071,7 +6107,7 @@ class MainWindow(QMainWindow):
             else:
                 delay = self.config.get("watch_delay_ms", 500) if self.config.get("mode") == "ai_ai" else 80
                 QTimer.singleShot(delay, self, lambda: self._schedule_engine(preserve_position_analysis=True))
-        self._save(defer=True)
+        self._save(defer=not bool(target_depth))
 
     def _show_info(self, info, job, *, store=True):
         if store:

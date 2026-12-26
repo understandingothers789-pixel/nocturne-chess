@@ -38,10 +38,13 @@ def search(position, command, event):
     if "searchmoves" in tokens and mode != "ignore-searchmoves":
         allowed = tokens[tokens.index("searchmoves") + 1 :]
         moves = [m for m in moves if m.uci() in allowed]
-    for depth in range(1, 5):
+    depths = (49, 50) if mode in ("depth-self-play", "depth-incomplete") else range(1, 5)
+    for depth in depths:
         if event.is_set():
             break
         for rank, move in enumerate(moves[: int(options.get("MultiPV", 1))], 1):
+            if mode == "depth-incomplete" and depth == 50 and rank == 3:
+                continue
             if mode == "partial-pvs" and depth == 4 and rank <= 2:
                 continue
             child = position.copy()

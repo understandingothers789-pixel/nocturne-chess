@@ -901,6 +901,15 @@ moving pieces or using the engine. Service availability and data coverage vary.
 
 ## Explore quickly
 
+- **Analysis → Automation → Self-play at depth 50 · 3 PV** starts a separate
+  self-play session with the selected UCI engine. Each position searches to depth
+  50 with three principal variations, or as many as there are legal moves. The
+  engine's best move is played only after every required line has an exact score
+  at depth 50 or greater. Its evaluation is saved on the played move and appears
+  in exported PGN. If the engine finishes early or fails to provide complete
+  results, self-play pauses. F11 pauses and resumes this session. The existing
+  node-limited F11 mode remains available.
+
 - **Backspace** (or **Tree → Delete current line**) removes the selected move and
   its continuations in Analysis. It selects the next sibling, or the previous one
   when deleting the last sibling; without a sibling it returns to the parent. For
