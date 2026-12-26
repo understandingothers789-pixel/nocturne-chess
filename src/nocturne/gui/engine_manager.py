@@ -4,6 +4,7 @@ from dataclasses import asdict
 from pathlib import Path
 import os
 import platform
+import re
 from zipfile import BadZipFile
 from uuid import uuid4
 
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -27,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..engine.stockfish_dev import install_development, install_official
+from ..engine.stockfish_dev import DEV_TAG, STABLE_TAG, install_development, install_official
 from .uci_connection import UciConnection
 from .engine_resources import format_hash_mb
 
@@ -51,6 +53,9 @@ class StockfishDownload(QThread):
 
 
 class EngineManager(QDialog):
+    deleting_download = Signal()
+    download_deleted = Signal(str)
+
     def __init__(self, profiles, selected="", parent=None, allocated_hash=0, *, download_directory=None):
         super().__init__(parent)
         self.setWindowTitle("UCI engine profiles")
@@ -94,6 +99,10 @@ class EngineManager(QDialog):
                 button.clicked.connect(lambda checked=False, install=installer: self._download_stockfish(install))
                 downloads.addWidget(button)
             layout.addLayout(downloads)
+        if download_directory is not None:
+            delete = QPushButton("Delete downloaded Stockfish builds…")
+            delete.clicked.connect(self._delete_download)
+            layout.addWidget(delete)
         self.label = QLineEdit()
         self.path = QLineEdit()
         self.path.setReadOnly(True)
@@ -292,6 +301,58 @@ class EngineManager(QDialog):
             self._detect()
         else:
             self._add_profile(str(path), title)
+
+    def _delete_download(self):
+        root = self.download_directory
+        try:
+            builds = {}
+            for path in sorted(root.glob("*/*/stockfish-windows-*-universal.exe")):
+                release = path.parent.parent.name
+                architecture = path.parent.name
+                if (architecture not in ("x86-64", "arm64")
+                        or path.name != f"stockfish-windows-{architecture}-universal.exe"
+                        or not (STABLE_TAG.fullmatch(release) or DEV_TAG.fullmatch(release)
+                                or re.fullmatch(r"[a-f0-9]{40}", release))
+                        or path.resolve() != root.resolve() / release / architecture / path.name
+                        or not path.is_file()):
+                    continue
+                profile = next((p for p in self.profiles if Path(p["path"]) == path), None)
+                name = profile.get("label") if profile else None
+                builds[f"{name or release} · {release} / {architecture} · {path.stat().st_size / 1024**2:.1f} MiB"] = path
+        except OSError as exc:
+            QMessageBox.warning(self, "Could not list downloads", str(exc))
+            return
+        if not builds:
+            QMessageBox.information(self, "Downloaded Stockfish builds", "There are no downloaded builds to delete.")
+            return
+        choice, accepted = QInputDialog.getItem(
+            self, "Delete downloaded Stockfish build", "Choose a build", list(builds), editable=False,
+        )
+        if not accepted:
+            return
+        path = builds[choice]
+        if QMessageBox.question(
+            self, "Permanently delete Stockfish?",
+            f"Delete {choice} from disk? Profiles using this executable will also be removed.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self._detect_timer.stop()
+        self.connection.close()
+        self.deleting_download.emit()
+        try:
+            path.unlink()
+        except OSError as exc:
+            QMessageBox.warning(self, "Could not delete Stockfish", str(exc))
+            return
+        self.download_deleted.emit(str(path))
+        removed = {p["id"] for p in self.profiles if Path(p["path"]).resolve() == path.resolve()}
+        self.profiles = [p for p in self.profiles if p["id"] not in removed]
+        for index in reversed(range(self.selector.count())):
+            if self.selector.itemData(index) in removed:
+                self.selector.removeItem(index)
+        self.status.setText("Stockfish build permanently deleted.")
 
     def _remove(self):
         p = self._profile()

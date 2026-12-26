@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox, QPushButton
 from nocturne.engine import stockfish_dev
 from nocturne.engine.uci_types import parse_option
 from nocturne.gui.engine_manager import EngineManager
@@ -33,6 +33,38 @@ class EngineManagerTests(unittest.TestCase):
             buttons["Download latest development build"].click()
         self.assertEqual([call.args[0] for call in download.call_args_list],
                          [stockfish_dev.install_official, stockfish_dev.install_development])
+
+    def test_delete_lists_unprofiled_downloads_and_removes_only_the_confirmed_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "downloads"
+            filename = "stockfish-windows-x86-64-universal.exe"
+            selected = root / "sf_19" / "x86-64" / filename
+            retained = root / ("a" * 40) / "x86-64" / filename
+            external = Path(folder) / filename
+            for path in (selected, retained, external):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"engine")
+            profile = dict(id="selected", path=str(selected), name="Stockfish 19")
+            dialog = EngineManager([profile], download_directory=root)
+            self.addCleanup(dialog.deleteLater)
+            deleted = []
+            dialog.download_deleted.connect(deleted.append)
+
+            def choose(_parent, _title, _label, items, **_options):
+                self.assertEqual(len(items), 2)
+                return next(item for item in items if "sf_19" in item), True
+
+            with patch.object(QInputDialog, "getItem", side_effect=choose), patch.object(
+                QMessageBox, "question", side_effect=[QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes],
+            ):
+                dialog._delete_download()
+                self.assertTrue(selected.exists())
+                dialog._delete_download()
+            self.assertFalse(selected.exists())
+            self.assertTrue(retained.exists())
+            self.assertTrue(external.exists())
+            self.assertEqual(dialog.profiles, [])
+            self.assertEqual(deleted, [str(selected)])
 
     def test_official_release_verifies_and_reuses_the_stable_asset(self):
         archive = BytesIO()

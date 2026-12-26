@@ -3710,6 +3710,16 @@ class MainWindow(QMainWindow):
             allocated_hash=self.resource_controls.allocated_hash(),
             download_directory=self.data_directory / "stockfish-development",
         )
+        def remove_deleted_profiles(path):
+            deleted = Path(path).resolve()
+            self.profiles = [profile for profile in self.profiles if Path(profile["path"]).resolve() != deleted]
+            if not self._profile():
+                self.config["engine_id"] = ""
+            self._apply_settings()
+            self._save()
+
+        dialog.deleting_download.connect(self.engine.close)
+        dialog.download_deleted.connect(remove_deleted_profiles)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         if self.config.get("checkpoint_precise", False):
