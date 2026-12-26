@@ -903,11 +903,12 @@ moving pieces or using the engine. Service availability and data coverage vary.
 
 ## Explore quickly
 
-- **Analysis → Automation → Self-play at depth 50 · 3 PV** starts a separate
-  self-play session with the selected UCI engine. Each position searches to depth
-  50 with three principal variations, or as many as there are legal moves. The
+- **Analysis → Automation → Self-play by depth…** starts a separate
+  self-play session with the selected UCI engine. Set the search depth and number
+  of candidate lines in the dialog. The defaults are depth 50 and three lines. The
   engine's best move is played only after every required line has an exact score
-  at depth 50 or greater. Its evaluation is saved on the played move and appears
+  at the chosen depth or greater. When there are fewer legal moves, only those
+  lines are required. Its evaluation is saved on the played move and appears
   in exported PGN. If the engine finishes early or fails to provide complete
   results, self-play pauses. F11 pauses and resumes this session. The existing
   node-limited F11 mode remains available.

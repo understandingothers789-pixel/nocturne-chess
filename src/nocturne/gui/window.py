@@ -1092,7 +1092,7 @@ class MainWindow(QMainWindow):
         self.resource_status_action.setEnabled(False)
         engine.addSeparator()
         add(engine, "Auto-play engines from this position", self._start_auto_play, "F11").setAutoRepeat(False)
-        add(engine, "Self-play at depth 50 · 3 PV", self._start_depth_self_play).setAutoRepeat(False)
+        add(engine, "Self-play by depth…", self._configure_depth_self_play).setAutoRepeat(False)
         add(engine, "Auto-evaluate entire line", self._auto_evaluate_line, "F12").setAutoRepeat(False)
         engine.addSeparator()
         self.expand_pv_action = add(engine, "Expand all analysis lines", self._set_expand_pv)
@@ -1252,7 +1252,7 @@ class MainWindow(QMainWindow):
               'Cancel game analysis', 'Confirm mistakes with deeper analysis'])
         group(analysis, 'Play candidate', [f'Execute candidate {n}' for n in range(1, 4)])
         automation = analysis.addMenu('Automation')
-        move(engine, automation, ['Auto-play engines from this position', 'Self-play at depth 50 · 3 PV', 'Auto-evaluate entire line'])
+        move(engine, automation, ['Auto-play engines from this position', 'Self-play by depth…', 'Auto-evaluate entire line'])
         move(dev, automation, ['Automatically analyze when selecting a position'])
         snapshots = analysis.addMenu('Snapshot tools')
         move(dev, snapshots, ['Save analysis snapshots at node milestones', 'Compare saved analysis snapshots…'])
@@ -3296,19 +3296,39 @@ class MainWindow(QMainWindow):
         self._save()
         self._review_next()
 
-    def _start_depth_self_play(self):
-        if self._auto_play_active:
-            self._stop_engine()
+    def _configure_depth_self_play(self):
         if not self._profile():
             self._manage_engines()
             if not self._profile():
                 return
-        option = self._profile().get("options", {}).get("MultiPV")
-        if option and int(option.get("maximum", 1)) < 3:
-            self._error("MultiPV unavailable", "Depth self-play requires an engine supporting at least 3 PVs.")
-            return
-        self.config["multipv"] = 3
-        self._start_auto_play(depth=50)
+        profile = self._profile()
+        option = profile.get("options", {}).get("MultiPV")
+        maximum = min(32, int(option["maximum"])) if option else (1 if profile.get("options_detected") else 32)
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Self-play by depth")
+        form = QFormLayout(dialog)
+        form.addRow(label("The engine plays both sides and saves the evaluation after each move.", "muted", True))
+        depth = QSpinBox(dialog)
+        depth.setRange(1, 128)
+        depth.setValue(self.config["auto_play_depth"])
+        lines = QSpinBox(dialog)
+        lines.setRange(1, maximum)
+        lines.setValue(self.config["auto_play_multipv"])
+        form.addRow("&Search depth", depth)
+        form.addRow("&Candidate lines (MultiPV)", lines)
+        form.addRow(label("Each available line must reach the chosen depth before the engine moves.", "muted", True))
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Start self-play")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._start_depth_self_play(depth.value(), lines.value())
+
+    def _start_depth_self_play(self, depth=50, multipv=3):
+        self.config.update(auto_play_depth=depth, auto_play_multipv=multipv)
+        self._stop_engine()
+        self._start_auto_play(depth=depth)
 
     def _start_auto_play(self, *, depth=None):
         if self._auto_play_active:
@@ -5908,7 +5928,7 @@ class MainWindow(QMainWindow):
             nodes=(None if depth_self_play else self.config.get("auto_play_nodes", 10_000_000) if self._auto_play_active
                    else None if infinite or not nodes_enabled else (self.config.get("analysis_nodes") or None)),
         )
-        count = 3 if depth_self_play else self._effective_multipv() if kind == "analysis" or self._auto_play_active else 1
+        count = self.config["auto_play_multipv"] if depth_self_play else self._effective_multipv() if kind == "analysis" or self._auto_play_active else 1
         focus = tuple(self.config.get("searchmoves", []))
         if focus:
             count = 1
@@ -6060,7 +6080,7 @@ class MainWindow(QMainWindow):
                 self._auto_play_paused = True
                 self.quick_analysis_button.setText("Resume auto-play")
                 self.engine_state.setText("Self-play paused · engine did not complete all requested lines")
-                self.statusBar().showMessage("Self-play paused: depth 50 and exact scores are required for all available lines.")
+                self.statusBar().showMessage(f"Self-play paused · depth {target_depth} and exact scores are required for all available lines.")
                 return
         self._job = None
         self.quick_analysis_button.setText(self._idle_analysis_label())
@@ -6118,7 +6138,8 @@ class MainWindow(QMainWindow):
         if "score_type" in info and info.get("multipv", 1) > job.get("multipv", self._effective_multipv()):
             return
         identity = self._position_identity()
-        self.candidates.set_multipv(self._effective_multipv())
+        self.candidates.set_multipv(job.get("multipv", self._effective_multipv())
+                                   if job.get("self_play_depth") else self._effective_multipv())
         if "score_type" in info:
             if store:
                 rank = info.get("multipv", 1)
