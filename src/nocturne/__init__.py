@@ -2,4 +2,4 @@
 
 APP_NAME = "Hogwarts Chess Analysis"
 
-__version__ = "0.5.7.239"
+__version__ = "0.5.7.247"
