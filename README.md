@@ -23,6 +23,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Hogwarts Chess Analysis 0.5.7.247 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.247/HogwartsChessAnalysis-0.5.7.247-Windows-x64-unsigned.zip?download=1).** Adds depth-50 self-play with three principal variations and saves the completed evaluation on each played move. Windows regression tests and packaged startup checks passed.
+
 **[Download Hogwarts Chess Analysis 0.5.7.246 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.246/HogwartsChessAnalysis-0.5.7.246-Windows-x64-unsigned.zip?download=1).** Based on version 245. Stockfish continues to analyze as you click Next after switching studies. Live analysis can run during navigation while an auto-evaluation remains paused. The renamed app has a new gold knight icon. Windows tests and packaged startup checks passed.
 
 **[Download Chess Potter Analysis 0.5.7.245 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.245/ChessPotterAnalysis-0.5.7.245-Windows-x64-unsigned.zip?download=1).** Based on version 244. Reopening a study keeps its latest analysis. Long PGN comments survive library saves, adjacent pasted games keep their own moves and results, and malformed evaluation values show an import error. Windows tests and packaged startup checks passed.
