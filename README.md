@@ -23,6 +23,8 @@ source/tests remain for reproducibility; they are excluded from the desktop bund
 
 *Native application capture of Nocturne Chess 0.5.7.131.*
 
+**[Download Hogwarts Chess Analysis 0.5.7.250 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.250/HogwartsChessAnalysis-0.5.7.250-Windows-x64-unsigned.zip?download=1).** Copy a numbered game from an article and press **Ctrl+Shift+V**. The importer can preserve prose between moves as PGN comments. If several Black replies are plausible, mark the actual reply with its number (for example, `3...Nc6`). This version also improves database scans, Stockfish variation caching, engine selection and depth-based self-play. Windows release tests and the packaged startup check passed. A separate full Windows run failed one Chess960 move-menu test that passed on Linux.
+
 **[Download Hogwarts Chess Analysis 0.5.7.249 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.249/HogwartsChessAnalysis-0.5.7.249-Windows-x64-unsigned.zip?download=1).** Use Engine → Engines / Profiles → Choose engine… → Delete downloaded Stockfish builds… to free disk space. The chooser lists the size of each download and asks for confirmation before deleting it. Windows tests and the packaged startup check passed.
 
 **[Download Hogwarts Chess Analysis 0.5.7.248 for Windows (unsigned x64)](https://github.com/understandingothers789-pixel/nocturne-chess/releases/download/v0.5.7.248/HogwartsChessAnalysis-0.5.7.248-Windows-x64-unsigned.zip?download=1).** Adds a self-play dialog with adjustable search depth and MultiPV. Windows tests and the packaged startup check passed.
