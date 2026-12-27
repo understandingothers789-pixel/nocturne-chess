@@ -140,7 +140,8 @@ class EngineController(QObject):
         return self.generation
 
     def _validated_info(self, info):
-        key = (self.board.fen(), bool(getattr(self.board, "chess960", False)), tuple(info["pv"][:128]))
+        # Legal moves and SAN depend on the position, not the move counters.
+        key = (self.board.key, self.board.chess960, tuple(info["pv"][:128]))
         cached = self._validated_pvs.get(key)
         if cached is None:
             # PV formatting needs legal moves and SAN, not drawing arrays or

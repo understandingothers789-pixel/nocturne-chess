@@ -49,11 +49,26 @@ class CoverageTests(unittest.TestCase):
         expected = [(node, ExplorerQuery(game.position_at_node(node).fen()).fen) for node in game._line_nodes]
         original = game.board.fen()
         with patch.object(game, "position_at_node", side_effect=AssertionError("Repeated root replay")):
-            with patch.object(self.coverage, "_next"):
+            with patch.object(self.coverage.client, "load") as load:
                 self.coverage.start(game, force=True)
+                self.assertEqual(len(self.coverage.items), 1)
+                for _ in expected:
+                    query = load.call_args.args[0]
+                    self.coverage._result(query.key, {"total": 1}, "Cached")
+                    self.app.processEvents()
         self.assertEqual([(node, query.fen) for node, query in self.coverage.items], expected)
         self.assertEqual(game.board.fen(), original)
         self.assertEqual(game.current_node, branch)
+
+    def test_expired_zero_cannot_become_a_saved_departure(self):
+        query = ExplorerQuery(self.game.initial_fen)
+        self.coverage.client.cache.put(query.key, {"white": 0, "black": 0, "draws": 0, "moves": []}, stamp=1)
+        self.coverage.start(self.game)
+        self.assertTrue(self.coverage.running)
+        self.assertIsNone(self.coverage.departure)
+        self.assertTrue(self.coverage.client.timer.isActive())
+        self.coverage.cancel()
+        self.assertFalse(self.coverage.client.timer.isActive())
 
     def test_failure_and_cancellation_never_mean_zero_games(self):
         self.coverage.start(self.game)

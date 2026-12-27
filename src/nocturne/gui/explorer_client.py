@@ -109,12 +109,12 @@ class ExplorerClient(QObject):
             reply.abort()
             reply.deleteLater()
 
-    def load(self, query, force=False):
+    def load(self, query, force=False, *, allow_stale=True):
         self.cancel()
         self.query = query
         self.saved = None
         cached = self.cache.get(query.key)
-        if cached:
+        if cached and (allow_stale or 0 <= time.time() - cached[0] < CACHE_AGE):
             try:
                 stamp, data = cached
                 self.saved = parse_statistics(data, query)
@@ -124,7 +124,7 @@ class ExplorerClient(QObject):
                     self.foreground_ready = True
                     self.status.emit(query.key, origin)
                     return
-            except ValueError:
+            except (ValueError, OverflowError, OSError):
                 self.saved = None
         if time.monotonic() < self.blocked_until:
             self._failed(f"{query.label} rate limit · retry in {math.ceil(self.blocked_until - time.monotonic())} s")

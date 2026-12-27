@@ -1136,17 +1136,18 @@ class QtIntegration(unittest.TestCase):
             self.assertIn("[%eval", window.game.pgn())
             self.assertEqual(Game.from_pgn(window.game.pgn()).nodes[1].evaluation, window.game.nodes[1].evaluation)
 
-    def test_depth_self_play_does_not_move_if_one_line_is_too_shallow(self):
-        with self.workspace() as window:
-            profile = self.profile()
-            profile["arguments"] = [SIMULATOR, "depth-incomplete"]
-            window.profiles = [profile]
-            window.config.update(mode="analysis", engine_id="simulator")
-            window.analysis_mode = True
-            window._start_depth_self_play()
-            self.wait_until(lambda: window._auto_play_paused, 10)
-            self.assertEqual(window.game.cursor, 0)
-            self.assertIn("did not complete", window.engine_state.text())
+    def test_depth_self_play_rejects_shallow_or_duplicate_lines(self):
+        for mode in ("depth-incomplete", "depth-duplicate"):
+            with self.subTest(mode=mode), self.workspace() as window:
+                profile = self.profile()
+                profile["arguments"] = [SIMULATOR, mode]
+                window.profiles = [profile]
+                window.config.update(mode="analysis", engine_id="simulator")
+                window.analysis_mode = True
+                window._start_depth_self_play()
+                self.wait_until(lambda: window._auto_play_paused, 10)
+                self.assertEqual(window.game.cursor, 0)
+                self.assertIn("did not complete", window.engine_state.text())
 
     def test_review_panel_grades_accuracy_navigation_and_saved_restore(self):
         from nocturne.review import rows, summarize

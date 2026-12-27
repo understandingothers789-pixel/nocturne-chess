@@ -22,6 +22,16 @@ class AnalysisPriorityTests(unittest.TestCase):
         self.window.deleteLater()
         self.folder.cleanup()
 
+    def test_cancel_engine_chooser_only_resumes_an_active_search(self):
+        w = self.window
+        with patch("nocturne.gui.window.EngineManager") as chooser, patch.object(w, "_schedule_engine") as schedule:
+            chooser.return_value.exec.return_value = 0
+            w._manage_engines()
+            schedule.assert_not_called()
+            w._job = {"kind": "analysis"}
+            w._manage_engines()
+            schedule.assert_called_once_with()
+
     def test_repeated_stockfish_clicks_defer_panels_and_disk_writes(self):
         w = self.window
         w.analysis_mode = True

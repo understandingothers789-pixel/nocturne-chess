@@ -3703,6 +3703,7 @@ class MainWindow(QMainWindow):
         return next((p for p in self.profiles if p["id"] == self.config.get("engine_id", "")), None)
 
     def _manage_engines(self):
+        resume_search = self._job is not None and self._job["kind"] in ("analysis", "play") and not self._auto_play_active
         self._cancel_review()
         self._stop_engine()
         dialog = EngineManager(
@@ -3721,6 +3722,8 @@ class MainWindow(QMainWindow):
         dialog.deleting_download.connect(self.engine.close)
         dialog.download_deleted.connect(remove_deleted_profiles)
         if dialog.exec() != QDialog.DialogCode.Accepted:
+            if resume_search:
+                self._schedule_engine()
             return
         if self.config.get("checkpoint_precise", False):
             previous_values = {profile["id"]: profile.get("values", {}) for profile in self.profiles}
@@ -6085,7 +6088,9 @@ class MainWindow(QMainWindow):
             complete = all(rank in lines and lines[rank].get("depth", 0) >= target_depth
                            and lines[rank].get("bound", "exact") == "exact"
                            for rank in range(1, required + 1))
-            if not complete or not lines[1].get("pv") or payload.get("move") != lines[1]["pv"][0]:
+            roots = {lines[rank]["pv"][0] for rank in range(1, required + 1)
+                     if lines.get(rank, {}).get("pv")}
+            if not required or not complete or len(roots) != required or payload.get("move") != lines[1]["pv"][0]:
                 self._job = None
                 self._auto_play_paused = True
                 self.quick_analysis_button.setText("Resume auto-play")

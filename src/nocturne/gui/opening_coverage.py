@@ -1,5 +1,6 @@
 """Cancellable, source-specific coverage with durable departure markers."""
 
+from dataclasses import replace
 import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -106,7 +107,6 @@ class OpeningCoverage(QObject):
             self.message = "Opening coverage is available for standard chess."
             self.changed.emit()
             return
-        position = board.native
         query = ExplorerQuery(board.fen(), source, speed, rating, since, until, groups)
         self.source_label = self._label(query)
         self.record_key = dict(source=source, speed=speed if source == "lichess" else "all",
@@ -126,9 +126,9 @@ class OpeningCoverage(QObject):
                     self.changed.emit()
                     return
         self.items.append((0, query))
-        for node_id in game._line_nodes[1:]:
-            position.push(native(game.nodes[node_id].move))
-            self.items.append((node_id, ExplorerQuery(position.fen(), source, speed, rating, since, until, groups)))
+        # Snapshot the branch, but only build queries until the first departure.
+        self._position = board.native
+        self._steps = [(i, native(game.nodes[i].move)) for i in game._line_nodes[1:]]
         self.running = True
         self._next()
 
@@ -162,9 +162,9 @@ class OpeningCoverage(QObject):
             self._remember()
             self.changed.emit()
             return
-        self.message = f"Checking database coverage · position {self.index + 1}/{len(self.items)}"
+        self.message = f"Checking database coverage · position {self.index + 1}/{len(self._steps) + 1}"
         self.changed.emit()
-        self.client.load(self.items[self.index][1])
+        self.client.load(self.items[self.index][1], allow_stale=False)
 
     def _result(self, key, data, origin):
         if not self.running or self.index >= len(self.items) or key != self.items[self.index][1].key:
@@ -182,6 +182,10 @@ class OpeningCoverage(QObject):
             self.changed.emit()
             return
         self.previous_count = count
+        if self.index < len(self._steps):
+            node, move = self._steps[self.index]
+            self._position.push(move)
+            self.items.append((node, replace(self.items[0][1], fen=self._position.fen())))
         self.index += 1
         generation = self._generation
         QTimer.singleShot(0, lambda: self._next() if generation == self._generation else None)
