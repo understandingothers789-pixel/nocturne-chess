@@ -195,10 +195,10 @@ def read_pgns(text, *, single=False):
 
     if len(text) > 4_000_000:
         raise ValueError("PGN exceeds the 4 MB import limit")
-    if "**" in text:
-        from .web_score import recover_web_score
+    from .web_score import recover_article, recover_web_score
 
-        text = recover_web_score(text) or text
+    annotated = recover_web_score(text) if "**" in text else None
+    text = annotated or recover_article(text) or text
     text = _separate_pgn_games(text)
     stream = io.StringIO(text)
     games = []

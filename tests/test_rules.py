@@ -204,6 +204,40 @@ class RulesTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 read_pgn(invalid)
 
+    def test_article_pastes_keep_prose_and_numbered_moves(self):
+        examples = [
+            "A great game. 1.e4 controls d5 and f5. Black chose c5. 2.Nf3 d6 3.d4 cxd4 1-0",
+            "1.e4c5 Black fights back. 2.Nf3d6\n\nA surprise follows! 3.d4cxd4 1–0",
+            "<p>My game</p><b>1.e4</b>&nbsp;A fine start 1…c5 2.Nf3 d6 3.d4 cxd4 1-0",
+            "**1. e4** An idea on d5. **1... c5** 2. Nf3 d6 3. d4 cxd4 1-0",
+            "1.e4 c5 2.Nf3 An unusual pause before Black played d6. 3.d4 cxd4 1-0 More analysis here.",
+        ]
+        for text in examples:
+            with self.subTest(text=text):
+                parsed = read_pgn(text)
+                self.assertEqual([m.uci() for m in parsed.moves],
+                                 "e2e4 c7c5 g1f3 d7d6 d2d4 c5d4".split())
+                self.assertEqual(parsed.result, "1-0")
+                self.assertTrue(any(a["comment"] for a in parsed.annotations.values()))
+                self.assertEqual(read_pgn(write_pgn(parsed)).edges, parsed.edges)
+
+    def test_random_article_insertions_preserve_game(self):
+        rng = random.Random(250)
+        moves = "1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7".split()
+        expected = read_pgn(" ".join(moves)).moves
+        for _ in range(50):
+            parts = []
+            for move in moves:
+                parts.append(move)
+                if rng.randrange(2):
+                    parts.append(rng.choice(["Interesting choice!", "A quiet idea.", "Time to think.", "Why now?"]))
+            text = rng.choice([" ", "\n", "\n\n", "&nbsp;"]).join(parts)
+            self.assertEqual(read_pgn(text).moves, expected, text)
+
+    def test_article_ambiguous_black_reply_requires_clarification(self):
+        with self.assertRaisesRegex(ValueError, "Ambiguous reply"):
+            read_pgn("1.e4 Consider c5 or e5. 2.Nf3 Nc6")
+
     def test_annotated_website_copy_round_trips(self):
         from pathlib import Path
 

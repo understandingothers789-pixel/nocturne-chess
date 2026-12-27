@@ -2497,6 +2497,14 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(self.window.pgn_editor.toPlainText(), self.window.game.pgn())
         self.assertFalse(self.window.pgn_editor.document().isModified())
 
+    def test_clipboard_pgn_article(self):
+        with patch.object(self.window, "_schedule_engine"), patch.object(self.window, "_error") as error:
+            QApplication.clipboard().setText("Match report\n\n1.e4 e5\n\nAn attack follows. 2.Nf3 Nc6")
+            self.window.menu_actions["load_clipboard"].trigger()
+            error.assert_not_called()
+            self.assertEqual(self.window.game.sans, ["e4", "e5", "Nf3", "Nc6"])
+            self.assertIn("An attack follows", self.window.game.pgn())
+
     def test_clipboard_load_pgn_fen_and_empty_clipboard(self):
         with patch.object(self.window, "_schedule_engine"):
             QApplication.clipboard().setText("1.d4 d5 2.c4 *")
